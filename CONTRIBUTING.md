@@ -23,13 +23,15 @@ bash ./gradlew :app:assembleDebug :app:assembleDebugAndroidTest --no-daemon
 adb devices -l
 adb -s emulator-5554 install -r app/build/outputs/apk/debug/app-debug.apk
 adb -s emulator-5554 install -r app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+# Swipe lock must be enabled; this query must report false:
+adb -s emulator-5554 shell locksettings get-disabled --user 0
 # Disposable emulator harness grants only:
 adb -s emulator-5554 shell appops set app.still.focus SYSTEM_ALERT_WINDOW allow
 adb -s emulator-5554 shell pm grant app.still.focus android.permission.POST_NOTIFICATIONS
 adb -s emulator-5554 shell am instrument -w app.still.focus.test/androidx.test.runner.AndroidJUnitRunner
 ```
 
-Replace `emulator-5554` with the actual isolated emulator ID. The notification grant applies to Android 13+. Use a swipe-only keyguard without credentials. Inspect results for skips: the unlock scenario requires overlay/notification grants and a nonsecure keyguard. The test guards do not protect against installing an APK on the wrong device.
+Replace `emulator-5554` with the actual isolated emulator ID. The notification grant applies to Android 13+. Use a swipe-only keyguard without credentials. If `get-disabled` reports true, select Swipe in that emulator's Android screen-lock settings before running tests; a disabled lock cannot produce the lock/unlock cycle. Inspect results for skips: the unlock scenario requires overlay/notification grants and a nonsecure keyguard. The test guards do not protect against installing an APK on the wrong device.
 
 GitHub Actions runs JVM tests and lint, and builds debug, instrumentation, and optimized preview APKs. It does not execute device instrumentation. Downloadable CI artifacts are development builds, not production releases.
 

@@ -7,16 +7,16 @@ Your list in black and white, right where you will see it. Still combines a bold
 [Validation](docs/VALIDATION-0.3.1.md) · [Build checks](.github/workflows/android.yml) · [Contributing](CONTRIBUTING.md) · [Privacy](docs/PRIVACY.md) · [Release gates](docs/RELEASE.md)
 
 <p>
-  <img src="docs/screenshots-0.3.0/today.png" width="220" alt="Black-and-white task list with a dominant first priority" />
-  <img src="docs/screenshots-0.3.0/studio-white.png" width="220" alt="Wallpaper Studio with an Editorial White design" />
-  <img src="docs/screenshots-0.3.0/popup-preview.png" width="220" alt="Optional unlock task check-in with Continue, Snooze, and Turn off controls" />
+  <img src="docs/screenshots-0.3.1/today.png" width="220" alt="Black-and-white task list with a dominant first priority and selected navigation indicator" />
+  <img src="docs/screenshots-0.3.1/studio-focus.png" width="220" alt="Wallpaper Studio with a Bold Focus design" />
+  <img src="docs/screenshots-0.3.1/popup-actual.png" width="220" alt="Actual unlock check-in with Continue, Snooze, and Turn off controls" />
 </p>
 
-Screenshots show the 0.3.0 monochrome preview with public sample tasks. The 0.3.1 polish build keeps this visual direction. Historical [0.3.0](docs/VALIDATION-0.3.0.md), [0.2.0](docs/VALIDATION-0.2.0.md), and [0.1.0](docs/VALIDATION.md) records describe those exact builds; they do not establish subsequent builds' performance or device reliability.
+Screenshots show the optimized 0.3.1 preview with public sample tasks. See [interface changes](docs/CHANGES-0.3.1.md). Historical [0.3.0](docs/VALIDATION-0.3.0.md), [0.2.0](docs/VALIDATION-0.2.0.md), and [0.1.0](docs/VALIDATION.md) records describe those exact builds; they do not establish subsequent builds' performance or device reliability.
 
 ## Install or update
 
-Build the optimized `preview` APK using the instructions below, or use a preview package supplied by the repository owner. Transfer the APK to your phone and use Android's package installer, or run `adb -s <your-device-id> install -r <apk>` over USB. A same-key update preserves app data; do not uninstall first. Preview builds use a development signer, not a production release key. CI artifacts use the runner's development key and generally cannot update an installation signed locally.
+[Download the 0.3.1 preview](https://github.com/pratham-cloud-ctrl/still-android/releases/tag/v0.3.1), or build the optimized `preview` APK using the instructions below. Transfer the APK to your phone and use Android's package installer, or run `adb -s <your-device-id> install -r <apk>` over USB. A same-key update preserves app data; do not uninstall first. Preview builds use a development signer, not a production release key. CI artifacts use the runner's development key and generally cannot update an installation signed locally.
 
 The [packaging script](tools/package.ps1) creates `dist/Still-0.3.1-preview.apk`, a source archive, and checksums after a matching build. Generated packages and local raw device diagnostics are excluded from Git.
 
