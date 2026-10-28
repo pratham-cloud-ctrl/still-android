@@ -1,0 +1,21 @@
+.gradle/
+.kotlin/
+.idea/
+**/build/
+local.properties
+*.jks
+*.keystore
+keystore.properties
+*.p12
+*.pfx
+*.pem
+.env
+.env.*
+dist/
+captures/
+
+# Local diagnostic output can contain device identifiers and machine paths.
+docs/*.log
+docs/window.xml
+docs/verification/
+docs/verification-*/

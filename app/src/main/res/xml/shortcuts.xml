@@ -1,0 +1,8 @@
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut android:shortcutId="add-task" android:enabled="true" android:icon="@drawable/ic_shortcut_add" android:shortcutShortLabel="@string/shortcut_add">
+        <intent android:action="app.still.focus.ADD_TASK" android:targetPackage="app.still.focus" android:targetClass="app.still.focus.MainActivity" />
+    </shortcut>
+    <shortcut android:shortcutId="studio" android:enabled="true" android:icon="@drawable/ic_still_mono" android:shortcutShortLabel="@string/shortcut_studio">
+        <intent android:action="app.still.focus.STUDIO" android:targetPackage="app.still.focus" android:targetClass="app.still.focus.MainActivity" />
+    </shortcut>
+</shortcuts>

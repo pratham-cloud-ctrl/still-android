@@ -1,0 +1,190 @@
+package app.still.focus
+
+import android.Manifest
+import android.app.KeyguardManager
+import android.content.Context
+import android.content.pm.PackageManager
+import android.os.Build
+import android.os.PowerManager
+import android.os.SystemClock
+import android.provider.Settings
+import android.view.accessibility.AccessibilityNodeInfo
+import androidx.core.content.ContextCompat
+import androidx.test.core.app.ApplicationProvider
+import androidx.test.platform.app.InstrumentationRegistry
+import org.junit.After
+import org.junit.Assert.*
+import org.junit.Assume.assumeFalse
+import org.junit.Assume.assumeTrue
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TestRule
+import org.junit.runners.model.Statement
+
+/**
+ * Destructive public fixtures run only on an isolated emulator. No Compose or Activity rule owns
+ * the foreground while the real overlay is tested. Setup starts the listener from a real foreground
+ * Activity through its controller; all card interactions then use Android's actual overlay window.
+ * Overlay and notification consent must be pregranted by the explicit emulator harness.
+ */
+class CheckInRuntimeDeviceTest {
+    private val app get() = ApplicationProvider.getApplicationContext<StillApplication>()
+    private val controller get() = CheckInController.get(app)
+    private val repo get() = app.repository
+    private val instrumentation get() = InstrumentationRegistry.getInstrumentation()
+
+    @get:Rule val emulatorOnly = TestRule { base, _ -> object : Statement() {
+        override fun evaluate() {
+            assumeTrue("Runtime fixtures must never run on a personal physical phone",
+                Build.HARDWARE in setOf("ranchu", "goldfish"))
+            val context = ApplicationProvider.getApplicationContext<Context>()
+            val keyguard = context.getSystemService(KeyguardManager::class.java)
+            assumeFalse("This automation only dismisses a swipe keyguard, never credentials", keyguard.isDeviceSecure)
+            shell("input keyevent 224")
+            shell("input keyevent 82")
+            shell("wm dismiss-keyguard")
+            eventually { !keyguard.isKeyguardLocked && !keyguard.isDeviceLocked }
+            base.evaluate()
+        }
+    } }
+
+    @Before fun preparePublicFixture() {
+        eventually { repo.data.value != null }
+        instrumentation.runOnMainSync { controller.stop(); controller.setIntervalMinutes(0) }
+        val fixture = listOf(
+            Task(title = "QA primary task", focus = true, note = "Private QA note stays off the card"),
+            Task(title = "QA supporting task"),
+            Task(title = "QA third task"),
+        )
+        repo.change { AppData(tasks = fixture, onboarded = true, autoSync = false) }
+        eventually { repo.data.value?.tasks == fixture && !controller.status.value.running }
+    }
+
+    @After fun stopTestMonitoring() {
+        instrumentation.runOnMainSync { controller.stop() }
+        shell("input keyevent 224")
+        shell("input keyevent 82")
+        shell("wm dismiss-keyguard")
+    }
+
+    @Test fun actualUnlockShowsInteractiveCardAndHonorsSnoozeCooldownAndOff() {
+        assumeTrue("Grant overlay access on the emulator before this scenario", Settings.canDrawOverlays(app))
+        if (Build.VERSION.SDK_INT >= 33) assumeTrue("Grant emulator notification permission before this scenario",
+            ContextCompat.checkSelfPermission(app, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED)
+
+        shell("am start -W -n app.still.focus/.MainActivity -a app.still.focus.CHECK_IN")
+        eventually { controller.mainForeground }
+        instrumentation.runOnMainSync { assertTrue(controller.start()) }
+        eventually { controller.status.value.running }
+        assertTrue(controller.options.value.enabled)
+        // No ActivityScenario or Compose rule owns the app during background/overlay transitions.
+        shell("input keyevent 3")
+        eventually { !controller.mainForeground }
+
+        unlockCycle()
+        eventually { controller.status.value.overlayVisible }
+        shell("input keyevent 4")
+        eventually { !controller.status.value.overlayVisible }
+
+        unlockCycle()
+        eventually { controller.status.value.overlayVisible }
+        nativeClick("Continue to phone")
+        eventually { !controller.status.value.overlayVisible }
+
+        unlockCycle()
+        eventually { controller.status.value.overlayVisible }
+        nativeClick("QA primary task")
+        eventually { repo.data.value!!.tasks.first().done }
+        nativeClick("Snooze 15 min")
+        eventually { !controller.status.value.overlayVisible && controller.options.value.snoozedUntil > System.currentTimeMillis() }
+        unlockCycle()
+        staysHidden()
+
+        instrumentation.runOnMainSync { controller.resume(); controller.setIntervalMinutes(15) }
+        eventually { controller.options.value.intervalMinutes == 15 && controller.options.value.snoozedUntil == 0L }
+        unlockCycle()
+        staysHidden()
+
+        instrumentation.runOnMainSync { controller.setIntervalMinutes(0) }
+        unlockCycle()
+        eventually { controller.status.value.overlayVisible }
+        nativeClick("Turn off")
+        eventually { !controller.status.value.running }
+        assertFalse(controller.options.value.enabled)
+        assertFalse(controller.status.value.overlayVisible)
+    }
+
+    private fun unlockCycle() {
+        val power = app.getSystemService(PowerManager::class.java)
+        val keyguard = app.getSystemService(KeyguardManager::class.java)
+        shell("input keyevent 223")
+        eventually { !power.isInteractive }
+        eventually { keyguard.isKeyguardLocked }
+        shell("input keyevent 224")
+        eventually { power.isInteractive }
+        eventually {
+            if (keyguard.isKeyguardLocked) {
+                shell("input keyevent 82")
+                shell("wm dismiss-keyguard")
+            }
+            !keyguard.isKeyguardLocked && !keyguard.isDeviceLocked
+        }
+        // Only Android emits USER_PRESENT as this real swipe-keyguard wake/unlock completes.
+    }
+
+    private fun nativeClick(label: String, scrollToFind: Boolean = false) {
+        eventually(timeoutMillis = if (scrollToFind) 30_000L else 15_000L) {
+            val root = instrumentation.uiAutomation.rootInActiveWindow
+            val text = root?.findAccessibilityNodeInfosByText(label)
+                ?.firstOrNull { it.text?.toString() == label && it.isVisibleToUser }
+            var target = text
+            while (target != null && !target.isClickable) target = target.parent
+            if (target != null) {
+                assertTrue("Native check-in action was not clickable: $label",
+                    target.performAction(AccessibilityNodeInfo.ACTION_CLICK))
+                true
+            } else {
+                if (scrollToFind && root != null) {
+                    scrollable(root)?.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD)
+                    SystemClock.sleep(150)
+                }
+                false
+            }
+        }
+    }
+
+    private fun scrollable(node: AccessibilityNodeInfo): AccessibilityNodeInfo? {
+        if (node.isVisibleToUser && node.isScrollable) return node
+        for (index in 0 until node.childCount) {
+            val child = node.getChild(index) ?: continue
+            scrollable(child)?.let { return it }
+        }
+        return null
+    }
+
+    private fun staysHidden() {
+        val end = SystemClock.uptimeMillis() + 2_000L
+        while (SystemClock.uptimeMillis() < end) {
+            assertFalse("An ineligible unlock displayed a check-in", controller.status.value.overlayVisible)
+            SystemClock.sleep(50)
+        }
+    }
+
+    private fun eventually(timeoutMillis: Long = 15_000L, condition: () -> Boolean) {
+        val end = SystemClock.uptimeMillis() + timeoutMillis
+        while (!condition()) {
+            if (SystemClock.uptimeMillis() >= end) fail("Timed out. Check-in status: ${controller.status.value}")
+            SystemClock.sleep(50)
+        }
+    }
+
+    private fun shell(command: String) {
+        instrumentation.uiAutomation.executeShellCommand(command).use { descriptor ->
+            android.os.ParcelFileDescriptor.AutoCloseInputStream(descriptor).use { stream ->
+                val buffer = ByteArray(1024)
+                while (stream.read(buffer) != -1) { /* Drain until the device command completes. */ }
+            }
+        }
+    }
+}
