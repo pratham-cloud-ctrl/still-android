@@ -156,7 +156,7 @@ class CheckInRuntimeDeviceTest {
             .find(section)?.groupValues?.drop(1)?.map(String::toInt) ?: error("No fitted window bounds")
         val parent = Rect(frames[0], frames[1], frames[2], frames[3])
         val frame = Rect(frames[4], frames[5], frames[6], frames[7])
-        assertTrue("Popup must occupy 30% of usable height: $frame / $parent",
+        assertTrue("Popup must occupy 40% of usable height: $frame / $parent",
             kotlin.math.abs(CheckInPanelGeometry.height(parent.height()) - frame.height()) <= 2)
         assertEquals("Popup must sit immediately above navigation", parent.bottom, frame.bottom)
         assertTrue("Upper screen must remain uncovered", frame.top > parent.top + parent.height() * .5)

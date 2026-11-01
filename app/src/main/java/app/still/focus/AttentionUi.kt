@@ -213,7 +213,7 @@ internal fun UnlockFocusScreen(data: AppData, onComplete: (String) -> Unit, onBo
             Spacer(Modifier.height(12.dp))
             Text("BEFORE\nYOU SCROLL.", color = FocusWhite, fontSize = 38.sp, lineHeight = 40.sp, fontWeight = FontWeight.ExtraBold)
             Spacer(Modifier.height(12.dp))
-            Text("A compact panel in the bottom 30% of your screen. Scroll your priorities, check one off, or continue to your phone.", color = FocusGrey, fontSize = 14.sp, lineHeight = 21.sp)
+            Text("A compact panel in the bottom 40% of your screen. Scroll your priorities, check one off, or continue to your phone.", color = FocusGrey, fontSize = 14.sp, lineHeight = 21.sp)
         }
         item {
             Column(Modifier.fillMaxWidth().clip(FocusShape).background(FocusPanel).padding(18.dp)) {
@@ -293,7 +293,14 @@ internal fun UnlockFocusScreen(data: AppData, onComplete: (String) -> Unit, onBo
         var demoDone by remember { mutableStateOf(emptySet<String>()) }
         val isSample = remember { data.tasks.none { !it.done } }
         val previewData = if (isSample) data.copy(tasks = sample.map { it.copy(done = it.id in demoDone) }) else data
-        val panelHeight = with(LocalDensity.current) { CheckInPanelGeometry.height(LocalConfiguration.current.screenHeightDp.dp.roundToPx()).toDp() }
+        val configuration = LocalConfiguration.current
+        val density = LocalDensity.current
+        val availableHeight = if (Build.VERSION.SDK_INT >= 30) {
+            val metrics = context.getSystemService(android.view.WindowManager::class.java).currentWindowMetrics
+            val bars = metrics.windowInsets.getInsetsIgnoringVisibility(android.view.WindowInsets.Type.systemBars())
+            metrics.bounds.height() - bars.top - bars.bottom
+        } else with(density) { configuration.screenHeightDp.dp.roundToPx() }
+        val panelHeight = with(density) { CheckInPanelGeometry.height(availableHeight).toDp() }
         Dialog(onDismissRequest = { preview = false }, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = true)) {
             val dialogView = LocalView.current
             SideEffect {

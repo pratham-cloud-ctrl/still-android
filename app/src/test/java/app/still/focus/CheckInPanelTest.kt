@@ -18,10 +18,10 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35], qualifiers = "w360dp-h800dp-xhdpi")
 class CheckInPanelTest {
-    @Test fun panelUsesThirtyPercentOfUsableHeightWithoutGrowingToFullScreen() {
+    @Test fun panelUsesFortyPercentOfUsableHeightWithoutGrowingToFullScreen() {
         for (available in listOf(240, 360, 761, 1490, 2400, 5000)) {
             val height = CheckInPanelGeometry.height(available)
-            assertTrue("Panel is not approximately 30% for $available", kotlin.math.abs(height - available * .30) <= .5)
+            assertTrue("Panel is not approximately 40% for $available", kotlin.math.abs(height - available * .40) <= .5)
             assertTrue(height < available)
         }
         assertEquals(1, CheckInPanelGeometry.height(0))
@@ -39,7 +39,7 @@ class CheckInPanelTest {
         }
     }
 
-    @Test fun enlargedTextRetainsReachableExitControlsInTheThirtyPercentPanel() {
+    @Test fun enlargedTextRetainsReachableExitControlsInTheFortyPercentPanel() {
         var continued = false
         val panel = panel(fontScale = 2f, onContinue = { continued = true })
         measure(panel, widthDp = 360, availableHeightDp = 760)

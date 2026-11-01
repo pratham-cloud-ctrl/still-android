@@ -101,7 +101,7 @@ class CheckInCardView(
         val limitedHeight = MeasureSpec.getMode(heightMeasureSpec) != MeasureSpec.UNSPECIFIED
         val needsScrollableActions = limitedHeight && MeasureSpec.getSize(heightMeasureSpec) < fixedSpace + dp(56)
         if (needsScrollableActions != actionsInScroll) {
-            // On a short landscape screen the exact 30% panel cannot hold full-size controls and
+            // On a short landscape screen the compact panel cannot hold full-size controls and
             // a task at once. Put everything in the same scroll region rather than clipping Stop.
             (continueButton.parent as? LinearLayout)?.removeView(continueButton)
             (secondaryActions.parent as? LinearLayout)?.removeView(secondaryActions)
