@@ -7,6 +7,8 @@ import android.content.pm.PackageManager
 import android.os.Build
 import android.os.PowerManager
 import android.os.SystemClock
+import android.graphics.Rect
+import android.view.WindowManager
 import android.provider.Settings
 import android.view.accessibility.AccessibilityNodeInfo
 import androidx.core.content.ContextCompat
@@ -84,6 +86,7 @@ class CheckInRuntimeDeviceTest {
 
         unlockCycle()
         eventually { controller.status.value.overlayVisible }
+        assertCompactBottomWindow()
         shell("input keyevent 4")
         eventually { !controller.status.value.overlayVisible }
 
@@ -113,6 +116,42 @@ class CheckInRuntimeDeviceTest {
         eventually { !controller.status.value.running }
         assertFalse(controller.options.value.enabled)
         assertFalse(controller.status.value.overlayVisible)
+    }
+
+    @Test fun reopeningStillRecoversEnabledListenerButTurnOffStaysOff() {
+        assumeTrue("Grant overlay access on the emulator before this scenario", Settings.canDrawOverlays(app))
+        shell("am start -W -n app.still.focus/.MainActivity -a app.still.focus.CHECK_IN")
+        eventually { controller.mainForeground }
+        instrumentation.runOnMainSync { assertTrue(controller.start()) }
+        eventually { controller.status.value.running }
+        // Model an ordinary listener stop without changing the saved opt-in.
+        instrumentation.runOnMainSync { app.stopService(android.content.Intent(app, CheckInService::class.java)) }
+        eventually { !controller.status.value.running }
+        assertTrue(controller.options.value.enabled)
+        shell("input keyevent 3")
+        eventually { !controller.mainForeground }
+        shell("am start -W -n app.still.focus/.MainActivity -a app.still.focus.CHECK_IN")
+        eventually { controller.status.value.running }
+        instrumentation.runOnMainSync { controller.stop() }
+        eventually { !controller.status.value.running }
+        shell("input keyevent 3")
+        shell("am start -W -n app.still.focus/.MainActivity -a app.still.focus.CHECK_IN")
+        eventually { controller.mainForeground }
+        staysHidden()
+        assertFalse(controller.status.value.running)
+        assertFalse(controller.options.value.enabled)
+    }
+
+    private fun assertCompactBottomWindow() {
+        val root = instrumentation.uiAutomation.rootInActiveWindow ?: error("No overlay window")
+        val bounds = Rect().also(root::getBoundsInScreen)
+        val metrics = app.getSystemService(WindowManager::class.java).currentWindowMetrics
+        val bars = metrics.windowInsets.getInsetsIgnoringVisibility(android.view.WindowInsets.Type.systemBars())
+        val available = metrics.bounds.height() - bars.top - bars.bottom
+        assertTrue("Popup must occupy 30% of available height: $bounds / $available",
+            kotlin.math.abs(CheckInPanelGeometry.height(available) - bounds.height()) <= 4)
+        assertTrue("Popup must sit at the bottom", bounds.bottom >= metrics.bounds.bottom - bars.bottom - 4)
+        assertTrue("Upper screen must remain uncovered", bounds.top > metrics.bounds.height() * .5)
     }
 
     private fun unlockCycle() {

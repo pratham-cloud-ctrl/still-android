@@ -32,6 +32,8 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.font.FontWeight
@@ -211,11 +213,11 @@ internal fun UnlockFocusScreen(data: AppData, onComplete: (String) -> Unit, onBo
             Spacer(Modifier.height(12.dp))
             Text("BEFORE\nYOU SCROLL.", color = FocusWhite, fontSize = 38.sp, lineHeight = 40.sp, fontWeight = FontWeight.ExtraBold)
             Spacer(Modifier.height(12.dp))
-            Text("Meet your top three tasks after unlocking. Check one off, or acknowledge your list and continue.", color = FocusGrey, fontSize = 14.sp, lineHeight = 21.sp)
+            Text("A compact panel in the bottom 30% of your screen. Scroll your priorities, check one off, or continue to your phone.", color = FocusGrey, fontSize = 14.sp, lineHeight = 21.sp)
         }
         item {
             Column(Modifier.fillMaxWidth().clip(FocusShape).background(FocusPanel).padding(18.dp)) {
-                Text(when { status.running && options.snoozedUntil > System.currentTimeMillis() -> "SNOOZED"; status.running -> "CHECK-IN IS ACTIVE"; else -> "CHECK-IN IS OFF" },
+                Text(when { status.running && options.snoozedUntil > System.currentTimeMillis() -> "SNOOZED"; status.running -> "CHECK-IN IS ACTIVE"; options.enabled -> "CHECK-IN NEEDS RESTART"; else -> "CHECK-IN IS OFF" },
                     color = if (status.running) FocusAccent else FocusWhite, fontWeight = FontWeight.Bold, fontSize = 14.sp)
                 Spacer(Modifier.height(10.dp))
                 Text("Optional. Acknowledge the list in one tap. No countdown, no sound, and no replacement for your lock screen.", color = FocusGrey, fontSize = 12.sp, lineHeight = 18.sp)
@@ -282,7 +284,7 @@ internal fun UnlockFocusScreen(data: AppData, onComplete: (String) -> Unit, onBo
                 border = BorderStroke(1.dp, FocusGrey), colors = ButtonDefaults.outlinedButtonColors(contentColor = FocusWhite)) { Text("Use bold Focus layout in Studio") }
         }
         item {
-            Text("Check-ins run only after you enable them. They stay hidden while locked, during detected call audio, and while Still is open. On Android 9–11, a call starting after the card appears may need you to dismiss it. After a phone restart, force-stop, or Android stopping the service, open Still and enable them again. Your phone's background restrictions can affect delivery.",
+            Text("Check-ins run only after you enable them. They stay hidden while locked, during detected call audio, and while Still is open. Android can restart an enabled listener after ordinary process cleanup. After a restart, force-stop, or update, open Still to reconnect your saved choice. Turn off keeps them off. On Android 9–11, a call starting after the card appears may need you to dismiss it. Your phone's background restrictions can affect delivery.",
                 color = FocusGrey, fontSize = 11.sp, lineHeight = 18.sp)
         }
     }
@@ -291,19 +293,25 @@ internal fun UnlockFocusScreen(data: AppData, onComplete: (String) -> Unit, onBo
         var demoDone by remember { mutableStateOf(emptySet<String>()) }
         val isSample = remember { data.tasks.none { !it.done } }
         val previewData = if (isSample) data.copy(tasks = sample.map { it.copy(done = it.id in demoDone) }) else data
-        Dialog(onDismissRequest = { preview = false }, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
+        val panelHeight = with(LocalDensity.current) { CheckInPanelGeometry.height(LocalConfiguration.current.screenHeightDp.dp.roundToPx()).toDp() }
+        Dialog(onDismissRequest = { preview = false }, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = true)) {
             val dialogView = LocalView.current
             SideEffect {
                 val window = (dialogView.parent as? DialogWindowProvider)?.window
-                if (window != null) WindowCompat.getInsetsController(window, window.decorView).apply {
-                    isAppearanceLightStatusBars = false
-                    isAppearanceLightNavigationBars = false
+                if (window != null) {
+                    window.setGravity(android.view.Gravity.BOTTOM)
+                    window.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(android.graphics.Color.TRANSPARENT))
+                    window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_DIM_BEHIND)
+                    WindowCompat.getInsetsController(window, window.decorView).apply {
+                        isAppearanceLightStatusBars = false
+                        isAppearanceLightNavigationBars = false
+                    }
                 }
             }
             AndroidView(factory = { viewContext -> CheckInCardView(viewContext,
                 onComplete = { id -> if (isSample) demoDone = demoDone + id else onComplete(id) },
                 onContinue = { preview = false }, onSnooze = { preview = false }, onDisable = { preview = false }) },
-                update = { it.update(previewData) }, modifier = Modifier.fillMaxSize().testTag("check-in-preview"))
+                update = { it.update(previewData) }, modifier = Modifier.fillMaxWidth().height(panelHeight).testTag("check-in-preview"))
         }
     }
 }

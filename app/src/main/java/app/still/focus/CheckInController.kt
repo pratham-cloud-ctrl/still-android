@@ -51,6 +51,7 @@ class CheckInController private constructor(context: Context) {
     @Volatile internal var mainForeground = false
         private set
     internal var dismissOverlay: (() -> Unit)? = null
+    private var startPending = false
 
     private fun readOptions() = CheckInOptions(
         enabled = prefs.getBoolean("enabled", false),
@@ -66,19 +67,29 @@ class CheckInController private constructor(context: Context) {
 
     fun isOverlayPermissionGranted(): Boolean = Settings.canDrawOverlays(app)
 
-    /** Call only from an explicit foreground user action. This never opens a settings screen itself. */
-    fun start(): Boolean {
+    /** Explicit Enable clears snooze. Recovery after opening Still retains the existing choice. */
+    fun start(): Boolean = startListener(clearSnooze = true)
+
+    fun restoreIfEnabled(): Boolean {
+        refreshPermission()
+        if (!mainForeground || !options.value.enabled || status.value.running || startPending) return false
+        return startListener(clearSnooze = false)
+    }
+
+    private fun startListener(clearSnooze: Boolean): Boolean {
         if (!isOverlayPermissionGranted()) {
             if (options.value.enabled || status.value.running) stop()
             mutableStatus.value = CheckInStatus(lastError = "Allow Display over other apps before turning on unlock check-ins.")
             return false
         }
-        save(options.value.copy(enabled = true, snoozedUntil = 0L))
+        save(options.value.copy(enabled = true, snoozedUntil = if (clearSnooze) 0L else options.value.snoozedUntil))
         mutableStatus.value = status.value.copy(lastError = null)
         return try {
+            startPending = true
             ContextCompat.startForegroundService(app, Intent(app, CheckInService::class.java).setAction(CheckInService.ACTION_START))
             true
         } catch (_: Exception) {
+            startPending = false
             save(options.value.copy(enabled = false))
             mutableStatus.value = CheckInStatus(lastError = "Android couldn't start check-ins. Open Still and try again.")
             false
@@ -86,6 +97,7 @@ class CheckInController private constructor(context: Context) {
     }
 
     fun stop() {
+        startPending = false
         save(options.value.copy(enabled = false, snoozedUntil = 0L))
         dismissOverlay?.invoke()
         app.stopService(Intent(app, CheckInService::class.java))
@@ -125,10 +137,11 @@ class CheckInController private constructor(context: Context) {
 
     internal val lastShownMillis: Long get() = prefs.getLong("last_shown_at", 0L)
     internal fun markShown() { prefs.edit().putLong("last_shown_at", System.currentTimeMillis()).apply() }
-    internal fun markRunning() { mutableStatus.value = CheckInStatus(running = true) }
+    internal fun markRunning() { startPending = false; mutableStatus.value = CheckInStatus(running = true) }
     internal fun markVisible(visible: Boolean) { mutableStatus.value = status.value.copy(overlayVisible = visible) }
-    internal fun markStopped() { mutableStatus.value = status.value.copy(running = false, overlayVisible = false) }
+    internal fun markStopped() { startPending = false; mutableStatus.value = status.value.copy(running = false, overlayVisible = false) }
     internal fun fail(message: String) {
+        startPending = false
         save(options.value.copy(enabled = false))
         mutableStatus.value = CheckInStatus(lastError = message)
     }

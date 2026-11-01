@@ -11,18 +11,22 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.ServiceInfo
+import android.content.res.Configuration
 import android.graphics.PixelFormat
 import android.media.AudioManager
 import android.os.Build
 import android.os.IBinder
 import android.os.PowerManager
 import android.view.ViewGroup
+import android.view.Gravity
 import android.view.WindowManager
 import androidx.core.content.ContextCompat
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 
@@ -36,12 +40,18 @@ class CheckInService : Service() {
     private var card: CheckInCardView? = null
     private var registered = false
     private var started = false
+    private var unlockAttempt: Job? = null
+    private var shownSinceScreenOff = false
     private var removeAudioListener: (() -> Unit)? = null
     private val screenReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
             when (intent.action) {
-                Intent.ACTION_SCREEN_OFF -> hideOverlay()
-                Intent.ACTION_USER_PRESENT -> onUnlocked()
+                Intent.ACTION_SCREEN_OFF -> {
+                    unlockAttempt?.cancel()
+                    shownSinceScreenOff = false
+                    hideOverlay()
+                }
+                Intent.ACTION_SCREEN_ON, Intent.ACTION_USER_PRESENT -> scheduleUnlockCheck()
             }
         }
     }
@@ -58,7 +68,11 @@ class CheckInService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
             ACTION_STOP -> { controller.stop(); stopSelf(); return START_NOT_STICKY }
-            ACTION_SNOOZE -> { controller.snooze(); if (started) updateNotification(); else stopSelf(); return START_NOT_STICKY }
+            ACTION_SNOOZE -> {
+                controller.snooze()
+                if (started) { updateNotification(); return START_STICKY }
+                stopSelf(); return START_NOT_STICKY
+            }
         }
         if (!controller.options.value.enabled || !controller.isOverlayPermissionGranted()) {
             controller.fail("Allow Display over other apps and enable check-ins inside Still.")
@@ -69,9 +83,9 @@ class CheckInService : Service() {
             if (!started) {
                 started = true
                 ContextCompat.registerReceiver(this, screenReceiver, IntentFilter().apply {
-                    addAction(Intent.ACTION_SCREEN_OFF); addAction(Intent.ACTION_USER_PRESENT)
+                    addAction(Intent.ACTION_SCREEN_OFF); addAction(Intent.ACTION_SCREEN_ON); addAction(Intent.ACTION_USER_PRESENT)
                 // USER_PRESENT comes from the privileged System UI UID on some versions.
-                // Both actions are protected system broadcasts; ordinary apps cannot send them.
+                // All three actions are protected system broadcasts; ordinary apps cannot send them.
                 }, ContextCompat.RECEIVER_EXPORTED)
                 registered = true
                 if (Build.VERSION.SDK_INT >= 31) {
@@ -93,9 +107,11 @@ class CheckInService : Service() {
         } catch (_: Exception) {
             controller.fail("Android couldn't keep check-ins running. Open Still and try enabling them again.")
             hideOverlay(); stopSelf()
+            return START_NOT_STICKY
         }
-        // Deliberately no silent restart after process termination or phone reboot.
-        return START_NOT_STICKY
+        // Android may recreate an opted-in listener after ordinary process reclamation.
+        // Explicit Stop still disables it; no boot receiver or force-stop bypass is used.
+        return START_STICKY
     }
 
     private fun ensureForeground() {
@@ -138,8 +154,26 @@ class CheckInService : Service() {
             getSystemService(PowerManager::class.java).isInteractive && audio.mode == AudioManager.MODE_NORMAL && !controller.mainForeground
     }
 
+    private fun scheduleUnlockCheck() {
+        if (card != null || shownSinceScreenOff) return
+        unlockAttempt?.cancel()
+        unlockAttempt = scope.launch {
+            // Some OEMs report USER_PRESENT just before keyguard or repository state settles.
+            // SCREEN_ON is only a bounded fallback: every attempt still checks the live lock state.
+            for (waitMillis in longArrayOf(0, 150, 350, 700, 1200, 1800)) {
+                delay(waitMillis)
+                if (!controller.options.value.enabled || controller.mainForeground || shownSinceScreenOff ||
+                    !getSystemService(PowerManager::class.java).isInteractive) return@launch
+                val keyguard = getSystemService(KeyguardManager::class.java)
+                if (keyguard.isKeyguardLocked || keyguard.isDeviceLocked || repository.data.value == null) continue
+                onUnlocked()
+                return@launch
+            }
+        }
+    }
+
     private fun onUnlocked() {
-        if (card != null) return
+        if (card != null || shownSinceScreenOff) return
         updateNotification()
         if (!controller.isOverlayPermissionGranted()) {
             controller.fail("Overlay permission was removed. Check-ins are now off."); stopSelf(); return
@@ -156,15 +190,39 @@ class CheckInService : Service() {
         view.update(data)
         try {
             // Overlay windows remain below Android's critical system windows. No keyguard flags or screen wake flags.
-            windows.addView(view, WindowManager.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT,
-                WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY, WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
-                PixelFormat.TRANSLUCENT).apply { title = "Still unlock check-in" })
+            windows.addView(view, panelLayout())
             card = view
+            shownSinceScreenOff = true
             view.requestFocus()
             controller.markShown(); controller.markVisible(true)
         } catch (_: Exception) {
             controller.fail("Android blocked the check-in window. Check overlay permission and your phone's background pop-up setting.")
             hideOverlay(); stopSelf()
+        }
+    }
+
+    private fun panelLayout(): WindowManager.LayoutParams {
+        val availableHeight = if (Build.VERSION.SDK_INT >= 30) {
+            val metrics = windows.currentWindowMetrics
+            val bars = metrics.windowInsets.getInsetsIgnoringVisibility(android.view.WindowInsets.Type.systemBars())
+            metrics.bounds.height() - bars.top - bars.bottom
+        } else {
+            @Suppress("DEPRECATION")
+            android.util.DisplayMetrics().also { windows.defaultDisplay.getMetrics(it) }.heightPixels
+        }
+        return WindowManager.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, CheckInPanelGeometry.height(availableHeight),
+            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY, WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,
+            PixelFormat.TRANSLUCENT).apply {
+                gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
+                title = "Still unlock check-in"
+            }
+    }
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        card?.let { current ->
+            try { windows.updateViewLayout(current, panelLayout()) }
+            catch (_: Exception) { hideOverlay() }
         }
     }
 
@@ -176,6 +234,7 @@ class CheckInService : Service() {
     }
 
     override fun onDestroy() {
+        unlockAttempt?.cancel()
         hideOverlay()
         if (registered) unregisterReceiver(screenReceiver)
         removeAudioListener?.invoke()

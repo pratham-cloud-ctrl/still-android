@@ -35,6 +35,7 @@ class MainActivity : ComponentActivity() {
         super.onResume()
         CheckInController.get(this).setMainForeground(true)
         CheckInController.get(this).refreshPermission()
+        CheckInController.get(this).restoreIfEnabled()
     }
     override fun onPause() {
         CheckInController.get(this).setMainForeground(false)
