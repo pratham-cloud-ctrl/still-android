@@ -16,7 +16,7 @@ The first two images show the unchanged monochrome direction from 0.3.1. The thi
 
 ## Install or update
 
-Build the current optimized `preview` APK using the instructions below, or use a matching package supplied by the repository owner. The [0.3.1 release](https://github.com/pratham-cloud-ctrl/still-android/releases/tag/v0.3.1) is a previous preview and does not contain the compact panel or recovery changes. Transfer the APK to your phone and use Android's package installer, or run `adb -s <your-device-id> install -r <apk>` over USB. A same-key update preserves app data; do not uninstall first. Preview builds use a development signer, not a production release key. CI artifacts use the runner's development key and generally cannot update an installation signed locally.
+[Download the 0.4.0 preview](https://github.com/pratham-cloud-ctrl/still-android/releases/tag/v0.4.0), or build the current optimized `preview` APK using the instructions below. The previous 0.3.1 release does not contain the compact panel or recovery changes. Transfer the APK to your phone and use Android's package installer, or run `adb -s <your-device-id> install -r <apk>` over USB. A same-key update preserves app data; do not uninstall first. Preview builds use a development signer, not a production release key. CI artifacts use the runner's development key and generally cannot update an installation signed locally.
 
 The [packaging script](tools/package.ps1) creates `dist/Still-0.4.0-preview.apk`, a source archive, and checksums after a matching build. Generated packages and local raw device diagnostics are excluded from Git.
 
