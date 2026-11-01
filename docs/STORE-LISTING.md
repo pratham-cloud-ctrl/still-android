@@ -1,6 +1,6 @@
-# Store listing draft — 0.4.0
+# Store listing draft — 0.4.2
 
-Not published. This copy describes the 0.4.0 preview feature set, not a qualified store release. Review against the final signed build, complete the release gates, confirm the brand and app ID, and supply the owner's support/privacy URLs before use. See [current verification](VALIDATION-0.4.0.md).
+Not published. This copy describes the 0.4.2 preview feature set, not a qualified store release. Review against the final signed build, complete the release gates, confirm the brand and app ID, and supply the owner's support/privacy URLs before use. See [current verification](VALIDATION-0.4.2.md).
 
 **Name:** Still: To-Do Wallpapers
 
@@ -18,7 +18,7 @@ Adjust text size and list position, with heading controls in Editorial. Keep roo
 
 With auto-sync, your wallpaper updates after you change a task or design, and when an updated renderer refreshes a wallpaper Still still owns. If you choose a different wallpaper elsewhere, Still pauses sync. Wallpaper checkboxes are part of the image; check off tasks inside Still or its optional check-in card.
 
-Want a more direct reminder? Preview the optional unlock check-in, then allow Display over other apps and explicitly enable it. After unlock, a compact monochrome panel covers approximately the bottom 30% of usable screen height. Scroll your top three pending priorities, complete a task, or choose Continue to phone, Snooze 15 min, or Turn off. On very short screens, actions are reached by scrolling the panel. Choose every unlock or a 15/30-minute cooldown. There is no sound or forced countdown.
+Want a more direct reminder? Preview the optional unlock check-in, then allow Display over other apps and explicitly enable it. After unlock, a compact monochrome panel covers approximately the bottom 40% of usable screen height. Pending task rows share matching dark backgrounds and white text. Scroll your top three pending priorities, complete a task, or choose Continue to phone, Snooze 15 min, or Turn off. On very short screens, actions are reached by scrolling the panel. Choose every unlock or a 15/30-minute cooldown. There is no sound or forced countdown.
 
 Check-ins use a foreground listener with notification controls. They stay hidden while the phone is locked, while Still is open, during detected call audio, or when all tasks are done. Android may recover an enabled listener after reclaiming its process; opening Still can restore a previously enabled choice while retaining snooze. Turn off keeps it off. After reboot or force-stop, open Still again. Background restrictions can still affect delivery and recovery; every-unlock behavior is not guaranteed across phones.
 

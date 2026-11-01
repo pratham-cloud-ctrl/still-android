@@ -1,4 +1,4 @@
-# Still privacy notice — 0.4.0 development preview
+# Still privacy notice — 0.4.2 development preview
 
 Still processes tasks, wallpaper designs, and optional unlock check-ins on the Android device. It has no internet permission, account system, advertising SDK, or analytics SDK.
 
@@ -12,7 +12,7 @@ Titles can appear on wallpapers and in the optional interactive check-in card. N
 
 ## Optional unlock check-ins
 
-Check-ins are disabled by default. After the user grants **Display over other apps** and explicitly enables the feature, a foreground service listens for screen-on, screen-off, and unlock events and can show pending priorities in a panel covering approximately the bottom 30% of usable screen height. It does not replace Android keyguard, capture a PIN/password, inspect other apps' contents, or use accessibility-service, usage-access, microphone, or phone-state permissions. It checks screen/keyguard state, Still's own foreground state, and audio mode when deciding whether to show. Screen-on/unlock events may trigger retries for up to approximately 4.2 seconds while lock state settles; each attempt checks live state, and the panel remains hidden while locked.
+Check-ins are disabled by default. After the user grants **Display over other apps** and explicitly enables the feature, a foreground service listens for screen-on, screen-off, and unlock events and can show pending priorities in a panel covering approximately the bottom 40% of usable screen height. It does not replace Android keyguard, capture a PIN/password, inspect other apps' contents, or use accessibility-service, usage-access, microphone, or phone-state permissions. It checks screen/keyguard state, Still's own foreground state, and audio mode when deciding whether to show. Screen-on/unlock events may trigger retries for up to approximately 4.2 seconds while lock state settles; each attempt checks live state, and the panel remains hidden while locked.
 
 Device-local preferences store opt-in status, cooldown, snooze expiry, and last check-in time. They are separate from portable backups and excluded from app backup/transfer. Android may recreate a previously enabled foreground listener after ordinary process reclamation. Opening Still can also restore that previously enabled listener when overlay permission remains available, preserving an active snooze. Turning check-ins off disables this recovery. No boot receiver or force-stop bypass is used; after reboot or force-stop, the user must open Still again. Recovery and delivery remain subject to Android/OEM restrictions.
 

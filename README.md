@@ -2,9 +2,9 @@
 
 Your list in black and white, right where you will see it. Still combines a bold task screen, wallpaper creation, and optional check-ins after phone unlock. The interface, wallpaper styles, and check-in card use black, white, and neutral grays.
 
-**0.4.1 development preview · Android 9+ · Kotlin + Jetpack Compose**
+**0.4.2 development preview · Android 9+ · Kotlin + Jetpack Compose**
 
-[Validation](docs/VALIDATION-0.4.1.md) · [Build checks](.github/workflows/android.yml) · [Contributing](CONTRIBUTING.md) · [Privacy](docs/PRIVACY.md) · [Release gates](docs/RELEASE.md)
+[Validation](docs/VALIDATION-0.4.2.md) · [Build checks](.github/workflows/android.yml) · [Contributing](CONTRIBUTING.md) · [Privacy](docs/PRIVACY.md) · [Release gates](docs/RELEASE.md)
 
 <p>
   <img src="docs/screenshots-0.3.1/today.png" width="220" alt="Black-and-white task list with a dominant first priority and selected navigation indicator" />
@@ -12,13 +12,13 @@ Your list in black and white, right where you will see it. Still combines a bold
   <img src="docs/screenshots-0.4.0/popup-actual.png" width="220" alt="Compact unlock panel occupying the bottom 30 percent with the upper screen uncovered" />
 </p>
 
-These historical images show the monochrome interface and the actual 0.4.0 bottom panel over a separate blue emulator wallpaper. Version 0.4.1 removes the inverted first-task card shown here: pending task rows now share a dark background and white text. All pictured tasks are public samples. See [0.4.1 changes](docs/CHANGES-0.4.1.md) and current [verification](docs/VALIDATION-0.4.1.md). Historical [0.4.0](docs/VALIDATION-0.4.0.md), [0.3.1](docs/VALIDATION-0.3.1.md), [0.3.0](docs/VALIDATION-0.3.0.md), [0.2.0](docs/VALIDATION-0.2.0.md), and [0.1.0](docs/VALIDATION.md) records describe those exact builds; they do not establish subsequent builds' performance or device reliability.
+These historical images show the monochrome interface and the actual 0.4.0 bottom panel over a separate blue emulator wallpaper. The current popup occupies 40% of usable height and retains 0.4.1's uniform dark task rows with white text; the inverted first-task card shown here is removed. All pictured tasks are public samples. See [0.4.2 changes](docs/CHANGES-0.4.2.md) and current [verification](docs/VALIDATION-0.4.2.md). Historical [0.4.1](docs/VALIDATION-0.4.1.md), [0.4.0](docs/VALIDATION-0.4.0.md), [0.3.1](docs/VALIDATION-0.3.1.md), [0.3.0](docs/VALIDATION-0.3.0.md), [0.2.0](docs/VALIDATION-0.2.0.md), and [0.1.0](docs/VALIDATION.md) records describe those exact builds; they do not establish subsequent builds' performance or device reliability.
 
 ## Install or update
 
-[Download the 0.4.1 preview](https://github.com/pratham-cloud-ctrl/still-android/releases/tag/v0.4.1), or build the current optimized `preview` APK using the instructions below. The previous 0.3.1 release does not contain the compact panel or recovery changes. Transfer the APK to your phone and use Android's package installer, or run `adb -s <your-device-id> install -r <apk>` over USB. A same-key update preserves app data; do not uninstall first. Preview builds use a development signer, not a production release key. CI artifacts use the runner's development key and generally cannot update an installation signed locally.
+[Download the 0.4.2 preview](https://github.com/pratham-cloud-ctrl/still-android/releases/tag/v0.4.2), or build the current optimized `preview` APK using the instructions below. The previous 0.3.1 release does not contain the compact panel or recovery changes. Transfer the APK to your phone and use Android's package installer, or run `adb -s <your-device-id> install -r <apk>` over USB. A same-key update preserves app data; do not uninstall first. Preview builds use a development signer, not a production release key. CI artifacts use the runner's development key and generally cannot update an installation signed locally.
 
-The [packaging script](tools/package.ps1) creates `dist/Still-0.4.1-preview.apk`, a source archive, and checksums after a matching build. Generated packages and local raw device diagnostics are excluded from Git.
+The [packaging script](tools/package.ps1) creates `dist/Still-0.4.2-preview.apk`, a source archive, and checksums after a matching build. Generated packages and local raw device diagnostics are excluded from Git.
 
 Existing tasks and design settings remain readable. Saved 0.1.0 designs decode as **Editorial**. Legacy light palette keys render as **White**; Dusk and Ink render as **Black**. The update does not remove tasks, notes, artwork, or typography settings, select Bold Focus, or grant check-in permission. After an update, open Still: it restores a previously enabled listener when overlay permission remains available, retaining an active snooze. Check-ins that were turned off stay off.
 
@@ -33,7 +33,7 @@ Focus wallpaper and check-ins rank pending tasks by explicit focus stars, then o
 
 ## Optional unlock check-ins
 
-Check-ins are **off by default**. After unlock they show a monochrome panel covering approximately the bottom **30% of usable screen height**, above Android's navigation area. The rest of the screen remains visible. They do not replace keyguard or ask for a PIN, password, or accessibility access.
+Check-ins are **off by default**. After unlock they show a monochrome panel covering approximately the bottom **40% of usable screen height**, above Android's navigation area. The preview uses the same usable-height basis. Pending task rows retain matching dark backgrounds and white text. The rest of the screen remains visible. They do not replace keyguard or ask for a PIN, password, or accessibility access.
 
 1. Open **Check-in** and choose **Preview the check-in**. It uses your pending tasks; checking one completes it. With no pending tasks, the preview uses an unstored sample list.
 2. Choose **Every unlock**, **15 min**, or **30 min**. Cooldowns limit eligible unlocks; they do not schedule pop-ups by themselves.

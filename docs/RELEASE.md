@@ -1,6 +1,6 @@
-# Consumer release gates — 0.4.1
+# Consumer release gates — 0.4.2
 
-This remains a development preview. Read [0.4.1 verification](VALIDATION-0.4.1.md) for current executed checks. The [0.4.0 record](VALIDATION-0.4.0.md), [0.3.1 record](VALIDATION-0.3.1.md), [0.3.0 record](VALIDATION-0.3.0.md), [0.2.0 record](VALIDATION-0.2.0.md), and [0.1.0 record](VALIDATION.md) are historical; their results do not establish subsequent builds' device, accessibility, or performance behavior.
+This remains a development preview. Read [0.4.2 verification](VALIDATION-0.4.2.md) for current executed checks. The [0.4.1 record](VALIDATION-0.4.1.md), [0.4.0 record](VALIDATION-0.4.0.md), [0.3.1 record](VALIDATION-0.3.1.md), [0.3.0 record](VALIDATION-0.3.0.md), [0.2.0 record](VALIDATION-0.2.0.md), and [0.1.0 record](VALIDATION.md) are historical; their results do not establish subsequent builds' device, accessibility, or performance behavior.
 
 ## Monochrome design release gates
 
@@ -12,7 +12,7 @@ This remains a development preview. Read [0.4.1 verification](VALIDATION-0.4.1.m
 ## Unlock check-in release gates
 
 - Test the exact optimized APK on physical Pixel, Samsung, Xiaomi/Redmi, and Android 9–11 devices. Exercise enable/disable, every unlock, cooldowns, snooze, all-done suppression, overlay revocation, notification denial, Android active-apps Stop, force-stop, reboot, screen-off, keyguard transitions, and opening Still while a card is visible.
-- Verify the panel's approximately 30% usable-height geometry, bottom placement above navigation, rounded corners, and the visible area above it. Compare actual overlay and in-app preview. On small/landscape screens and enlarged text, task and action scrolling must keep Continue, Snooze, and Turn off reachable without expanding into a full-screen window.
+- Verify the panel's approximately 40% usable-height geometry, bottom placement above navigation, rounded corners, and the visible area above it. Compare actual overlay and in-app preview using the same usable-height basis. Pending task rows must retain uniform dark colors. On small/landscape screens and enlarged text, task and action scrolling must keep Continue, Snooze, and Turn off reachable without expanding into a full-screen window.
 - Verify recovery separately from popup delivery: ordinary Android process reclamation may restart the enabled service; opening Still restores a prior enabled choice only while foreground and with permission, retaining snooze/cooldown. Off must remain off. Test duplicate screen-on/unlock events, delayed keyguard state, repository startup, retry cancellation on screen-off, and one panel per wake cycle. Never show over a still-locked keyguard or infer guaranteed OEM process survival from a unit test.
 - Test calls/VoIP during unlock and while a card is open. Audio mode is checked before showing on all supported versions; live audio-mode dismissal uses API 31+. Earlier versions need specific interruption testing and may not immediately dismiss an already visible card when call audio begins.
 - Check large fonts, TalkBack, Switch Access, keyboard, navigation modes, cutouts, landscape, foldables/tablets, and 500-task lists. Verify completion persistence and failed writes from the card. Stop/Continue controls must remain reachable.
