@@ -1,6 +1,6 @@
-# Consumer release gates — 0.4.0
+# Consumer release gates — 0.4.1
 
-This remains a development preview. Read [0.4.0 verification](VALIDATION-0.4.0.md) for current executed checks. The [0.3.1 record](VALIDATION-0.3.1.md), [0.3.0 record](VALIDATION-0.3.0.md), [0.2.0 record](VALIDATION-0.2.0.md), and [0.1.0 record](VALIDATION.md) are historical; their results do not establish subsequent builds' device, accessibility, or performance behavior.
+This remains a development preview. Read [0.4.1 verification](VALIDATION-0.4.1.md) for current executed checks. The [0.4.0 record](VALIDATION-0.4.0.md), [0.3.1 record](VALIDATION-0.3.1.md), [0.3.0 record](VALIDATION-0.3.0.md), [0.2.0 record](VALIDATION-0.2.0.md), and [0.1.0 record](VALIDATION.md) are historical; their results do not establish subsequent builds' device, accessibility, or performance behavior.
 
 ## Monochrome design release gates
 
