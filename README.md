@@ -2,23 +2,23 @@
 
 Your list in black and white, right where you will see it. Still combines a bold task screen, wallpaper creation, and optional check-ins after phone unlock. The interface, wallpaper styles, and check-in card use black, white, and neutral grays.
 
-**0.4.2 development preview · Android 9+ · Kotlin + Jetpack Compose**
+**0.4.3 development preview · Android 9+ · Kotlin + Jetpack Compose**
 
-[Validation](docs/VALIDATION-0.4.2.md) · [Build checks](.github/workflows/android.yml) · [Contributing](CONTRIBUTING.md) · [Privacy](docs/PRIVACY.md) · [Release gates](docs/RELEASE.md)
+[Validation](docs/VALIDATION-0.4.3.md) · [Build checks](.github/workflows/android.yml) · [Contributing](CONTRIBUTING.md) · [Privacy](docs/PRIVACY.md) · [Release gates](docs/RELEASE.md)
 
 <p>
   <img src="docs/screenshots-0.3.1/today.png" width="220" alt="Black-and-white task list with a dominant first priority and selected navigation indicator" />
   <img src="docs/screenshots-0.3.1/studio-focus.png" width="220" alt="Wallpaper Studio with a Bold Focus design" />
-  <img src="docs/screenshots-0.4.0/popup-actual.png" width="220" alt="Compact unlock panel occupying the bottom 30 percent with the upper screen uncovered" />
+  <img src="docs/screenshots-0.4.3/blur-actual.png" width="220" alt="Sharp bottom 40 percent unlock panel with a heavily blurred and dimmed background" />
 </p>
 
-These historical images show the monochrome interface and the actual 0.4.0 bottom panel over a separate blue emulator wallpaper. The current popup occupies 40% of usable height and retains 0.4.1's uniform dark task rows with white text; the inverted first-task card shown here is removed. All pictured tasks are public samples. See [0.4.2 changes](docs/CHANGES-0.4.2.md) and current [verification](docs/VALIDATION-0.4.2.md). Historical [0.4.1](docs/VALIDATION-0.4.1.md), [0.4.0](docs/VALIDATION-0.4.0.md), [0.3.1](docs/VALIDATION-0.3.1.md), [0.3.0](docs/VALIDATION-0.3.0.md), [0.2.0](docs/VALIDATION-0.2.0.md), and [0.1.0](docs/VALIDATION.md) records describe those exact builds; they do not establish subsequent builds' performance or device reliability.
+The first two images show the historical monochrome interface; the inverted first-task card shown there has since been removed. The third shows the actual 0.4.3 unlock popup over a separate blue emulator wallpaper: a sharp bottom 40% panel, uniform dark task rows, and a heavily blurred/dimmed background. All pictured tasks are public samples. See [0.4.3 changes](docs/CHANGES-0.4.3.md) and current [verification](docs/VALIDATION-0.4.3.md). Historical [0.4.2](docs/VALIDATION-0.4.2.md), [0.4.1](docs/VALIDATION-0.4.1.md), [0.4.0](docs/VALIDATION-0.4.0.md), [0.3.1](docs/VALIDATION-0.3.1.md), [0.3.0](docs/VALIDATION-0.3.0.md), [0.2.0](docs/VALIDATION-0.2.0.md), and [0.1.0](docs/VALIDATION.md) records describe those exact builds; they do not establish subsequent builds' performance or device reliability.
 
 ## Install or update
 
-[Download the 0.4.2 preview](https://github.com/pratham-cloud-ctrl/still-android/releases/tag/v0.4.2), or build the current optimized `preview` APK using the instructions below. The previous 0.3.1 release does not contain the compact panel or recovery changes. Transfer the APK to your phone and use Android's package installer, or run `adb -s <your-device-id> install -r <apk>` over USB. A same-key update preserves app data; do not uninstall first. Preview builds use a development signer, not a production release key. CI artifacts use the runner's development key and generally cannot update an installation signed locally.
+[Download the 0.4.3 preview](https://github.com/pratham-cloud-ctrl/still-android/releases/tag/v0.4.3), or build the current optimized `preview` APK using the instructions below. The previous 0.3.1 release does not contain the compact panel or recovery changes. Transfer the APK to your phone and use Android's package installer, or run `adb -s <your-device-id> install -r <apk>` over USB. A same-key update preserves app data; do not uninstall first. Preview builds use a development signer, not a production release key. CI artifacts use the runner's development key and generally cannot update an installation signed locally.
 
-The [packaging script](tools/package.ps1) creates `dist/Still-0.4.2-preview.apk`, a source archive, and checksums after a matching build. Generated packages and local raw device diagnostics are excluded from Git.
+The [packaging script](tools/package.ps1) creates `dist/Still-0.4.3-preview.apk`, a source archive, and checksums after a matching build. Generated packages and local raw device diagnostics are excluded from Git.
 
 Existing tasks and design settings remain readable. Saved 0.1.0 designs decode as **Editorial**. Legacy light palette keys render as **White**; Dusk and Ink render as **Black**. The update does not remove tasks, notes, artwork, or typography settings, select Bold Focus, or grant check-in permission. After an update, open Still: it restores a previously enabled listener when overlay permission remains available, retaining an active snooze. Check-ins that were turned off stay off.
 
@@ -33,13 +33,15 @@ Focus wallpaper and check-ins rank pending tasks by explicit focus stars, then o
 
 ## Optional unlock check-ins
 
-Check-ins are **off by default**. After unlock they show a monochrome panel covering approximately the bottom **40% of usable screen height**, above Android's navigation area. The preview uses the same usable-height basis. Pending task rows retain matching dark backgrounds and white text. The rest of the screen remains visible. They do not replace keyguard or ask for a PIN, password, or accessibility access.
+Check-ins are **off by default**. After unlock they show a sharp monochrome panel covering approximately the bottom **40% of usable screen height**, above Android's navigation area. The preview uses the same presentation. Pending task rows retain matching dark backgrounds and white text. The screen behind is strongly blurred and dimmed when supported; when blur is unavailable, a darker backdrop keeps the panel prominent. They do not replace keyguard or ask for a PIN, password, or accessibility access.
 
 1. Open **Check-in** and choose **Preview the check-in**. It uses your pending tasks; checking one completes it. With no pending tasks, the preview uses an unstored sample list.
 2. Choose **Every unlock**, **15 min**, or **30 min**. Cooldowns limit eligible unlocks; they do not schedule pop-ups by themselves.
 3. Open Android permission settings, allow **Display over other apps** for Still, return, then tap **Enable unlock check-ins**.
 4. On Android 13+, allow notifications to keep **Snooze 15 min** and **Turn off** controls in the notification shade. If denied, stop from Still's Check-in screen; Android may still show the service in its active-apps interface.
 5. After unlocking, complete a task or tap **Continue to phone**. Scroll the compact panel to see supporting priorities. Snooze and Turn off remain available; on very short screens, scroll the panel to reach its actions. There is no sound or forced countdown.
+
+The backdrop uses Android's native cross-window blur on supported Android 12+ devices and follows changes in blur availability, including power-saving restrictions. Other devices use strong dimming. The panel itself remains sharp. While the popup is present, taps on the obscured area do not activate apps behind it; Back, Continue, Snooze, or Turn off dismiss it and remove the backdrop. Still does not capture screen images to produce the effect. See Android's [window-blur guidance](https://source.android.com/docs/core/display/window-blurs).
 
 The event-driven foreground listener first starts after explicit Enable. It suppresses the panel while locked/off, while Still is foreground, during detected call audio, or when no tasks remain. Screen-on and unlock events trigger a short, bounded retry window while Android's live keyguard state settles; this does not permit a panel over the lock screen. Only one panel is shown per screen-off/wake cycle.
 
@@ -78,7 +80,7 @@ Set `JAVA_HOME` to your JDK and `ANDROID_HOME` to your Android SDK, or let Andro
 - `Models.kt`, `StillModel.kt`: versioned data, atomic saves, scoped import/export, wallpaper ownership and sync.
 - `WallpaperPainter.kt`: bounded monochrome Canvas rendering for Editorial/Bold Focus and grayscale photo output.
 - `StillUi.kt`, `AttentionUi.kt`: editing, Studio, dark task screen, and check-in setup/preview.
-- `CheckInController.kt`, `CheckInService.kt`, `CheckInCardView.kt`, `CheckInPanelGeometry.kt`: local opt-in/recovery, foreground unlock listener, and compact interactive panel.
+- `CheckInController.kt`, `CheckInService.kt`, `CheckInCardView.kt`, `CheckInPanelGeometry.kt`, `CheckInBackdrop.kt`: local opt-in/recovery, foreground unlock listener, compact interactive panel, and native blur/dim backdrop.
 - `MainActivity.kt`: lifecycle host, foreground suppression, and launcher shortcuts.
 
 Full localization, accessibility certification, scheduled alarms, recurrence, widgets, cloud sync, and broad OEM reliability remain outside this preview's established scope. See [third-party notices](THIRD_PARTY_NOTICES.md). No distribution license for original source is chosen on behalf of its owner.
