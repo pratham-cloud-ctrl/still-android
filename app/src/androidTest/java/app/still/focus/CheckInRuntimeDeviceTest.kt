@@ -142,6 +142,57 @@ class CheckInRuntimeDeviceTest {
         assertFalse(controller.options.value.enabled)
     }
 
+    @androidx.annotation.RequiresApi(31)
+    @Test fun actualOverlayRespondsToBlurAvailabilityAndRemovesBackdropWhenDismissed() {
+        assumeTrue("Native cross-window blur availability starts at Android 12", Build.VERSION.SDK_INT >= 31)
+        assumeTrue("Grant overlay access on the emulator before this scenario", Settings.canDrawOverlays(app))
+        if (Build.VERSION.SDK_INT >= 33) assumeTrue("Grant emulator notification permission before this scenario",
+            ContextCompat.checkSelfPermission(app, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED)
+        val original = shellOutput("settings get global disable_window_blurs").trim()
+        check(original in setOf("null", "0", "1")) { "Unexpected emulator blur override" }
+        val windows = app.getSystemService(WindowManager::class.java)
+        try {
+            shell("wm disable-blur true")
+            eventually { !windows.isCrossWindowBlurEnabled }
+            shell("am start -W -n app.still.focus/.MainActivity -a app.still.focus.CHECK_IN")
+            eventually { controller.mainForeground }
+            instrumentation.runOnMainSync { assertTrue(controller.start()) }
+            eventually { controller.status.value.running }
+            shell("input keyevent 3")
+            eventually { !controller.mainForeground }
+            unlockCycle()
+            eventually { controller.status.value.overlayVisible }
+            // Window dumps can omit numeric dim values on some API/OEM versions. Policy tests
+            // assert exact dim amounts; this scenario verifies live compositor flags and cleanup.
+            eventually {
+                val section = checkInWindowSection()
+                section.contains("DIM_BEHIND") && !section.contains("BLUR_BEHIND")
+            }
+
+            shell("wm disable-blur false")
+            SystemClock.sleep(500)
+            val blurAvailable = windows.isCrossWindowBlurEnabled
+            // Hardware may keep blur unavailable even after the developer override is cleared.
+            // Both outcomes still require a live listener response without recreating the card.
+            eventually {
+                val section = checkInWindowSection()
+                if (blurAvailable) section.contains("DIM_BEHIND") && section.contains("BLUR_BEHIND") &&
+                    (Regex("blurBehindRadius=(\\d+)").find(section)?.groupValues?.get(1)?.toIntOrNull() ?: 0) > 0
+                else section.contains("DIM_BEHIND") && !section.contains("BLUR_BEHIND")
+            }
+            nativeClick("Continue to phone")
+            eventually { !controller.status.value.overlayVisible && checkInWindowSection().isEmpty() }
+            assertTrue("Dismissing one panel must retain the enabled listener", controller.status.value.running)
+        } finally {
+            if (original == "null") shell("settings delete global disable_window_blurs")
+            else shell("settings put global disable_window_blurs $original")
+        }
+    }
+
+    private fun checkInWindowSection(): String =
+        Regex("(?ms)^  Window #\\d+ Window\\{[^\\r\\n]*Still unlock check-in.*?(?=^  Window #|\\z)")
+            .find(shellOutput("dumpsys window windows"))?.value.orEmpty()
+
     private fun assertCompactBottomWindow() {
         val root = instrumentation.uiAutomation.rootInActiveWindow ?: error("No overlay window")
         val bounds = Rect().also(root::getBoundsInScreen)
@@ -240,4 +291,9 @@ class CheckInRuntimeDeviceTest {
             }
         }
     }
+
+    private fun shellOutput(command: String): String =
+        instrumentation.uiAutomation.executeShellCommand(command).use { descriptor ->
+            android.os.ParcelFileDescriptor.AutoCloseInputStream(descriptor).bufferedReader().use { it.readText() }
+        }
 }
