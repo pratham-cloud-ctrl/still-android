@@ -8,7 +8,7 @@ The unlock popup and its preview now blur and dim the screen behind their sharp 
 
 - All **52 JVM/Robolectric tests** passed with zero failures, errors, or skips. Four new backdrop tests cover blur flags/radius, stronger dim fallback, API 30 compatibility, radius bounds, and preserved window geometry/flags.
 - All **12 instrumentation tests** passed on an isolated API 35 emulator. These include actual unlock delivery, 40% native-window geometry, modal background flags, live blur enabled/disabled transitions, dismissal cleanup, listener behavior, and existing task/wallpaper workflows. No fixture instrumentation ran on the personal phone.
-- Debug, test APK, and R8-optimized preview builds succeeded. GitHub build/test/lint status is available in [Actions](https://github.com/pratham-cloud-ctrl/still-android/actions).
+- Debug, test APK, and R8-optimized preview builds succeeded. Local lint passed with **0 errors and 24 warnings**. The [GitHub build/test/lint run](https://github.com/pratham-cloud-ctrl/still-android/actions/runs/41298305228) passed for `70052c09f8078b5d379d030abb15107ae83efa48`.
 - The optimized preview was separately installed on the emulator. A real unlock displayed a sharp panel over a visibly blurred/dimmed Home screen. Continue removed the window/backdrop, and Turn off stopped the listener. Public sample screenshots are [actual unlock](screenshots-0.4.3/blur-actual.png) and [preview](screenshots-0.4.3/blur-preview.png). Panel-interior pixel checks found no chromatic pixels; the blue behind it belongs to the emulator wallpaper.
 - The connected Android 16 phone received same-key debug and optimized updates in place. Installed APK readback matched the optimized artifact hash. No uninstall, data clear, private task fixtures, permission bypass, or phone-wide blur-setting change was used. The previously enabled listener resumed and remained running.
 - The phone's optimized preview requested both native blur and dim flags with a 150-pixel blur radius. Its actual window frame was `[0,966][720,1564]` inside parent `[0,68][720,1564]`: **598/1496 pixels = 39.97%**, bottom-aligned above navigation. The panel stayed sharp in visual inspection, and dismissal left no app-owned blur window. Private phone screenshots and raw diagnostics are excluded from Git and source packaging.
@@ -16,6 +16,8 @@ The unlock popup and its preview now blur and dim the screen behind their sharp 
 - APK signature verification and ZIP alignment passed, including the 16 KiB alignment check. The development signer matches 0.4.2.
 
 Initial verification exposed test-harness timing and SDK-annotation issues, which were corrected before the successful runs above. The actual-window check now waits for stable fitted frames; blur toggling uses an emulator-only setting with restoration in `finally`; instrumentation uses `SdkSuppress`. These refinements did not change application behavior.
+
+The repository presentation was subsequently refreshed with [Your day](screenshots-0.4.3/today.png) and [Bold Focus Studio](screenshots-0.4.3/studio-focus.png) captures from the same optimized APK on an isolated API 35 emulator at 280 dpi and default font scale. They use public sample tasks, show the current uniform task colors, and are unedited screenshots. Documentation and contribution-template updates did not change the application or replace the published 0.4.3 release assets.
 
 ## Artifact and scope
 

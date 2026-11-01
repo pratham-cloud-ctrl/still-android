@@ -1,6 +1,6 @@
 # Working on Still
 
-Still is a native Android app built with Kotlin, Jetpack Compose, and Android Canvas. This is a development preview; contributing guidance does not grant a source license. See [third-party notices](THIRD_PARTY_NOTICES.md).
+Still is a native Android app built with Kotlin, Jetpack Compose, and Android Canvas. Start with the [user guide](docs/GUIDE.md) for product behavior and the [changelog](CHANGELOG.md) for version history. This is a development preview; contributing guidance does not grant a source license. See [third-party notices](THIRD_PARTY_NOTICES.md).
 
 ## Local setup
 
@@ -13,6 +13,22 @@ bash ./gradlew :app:testDebugUnitTest :app:lintDebug :app:assemblePreview --no-d
 ```
 
 On Windows use `.\gradlew.bat` with the same arguments. The optional `tools/package.ps1` packaging helper requires PowerShell 7 on Windows. The `preview` variant is optimized with R8 and signed with the local development key. `release` uses the owner's production signing environment variables described in [release gates](docs/RELEASE.md). A CI preview is signed with the runner's development key and generally cannot update a locally signed installation.
+
+## Source layout
+
+| Path | Responsibility |
+| --- | --- |
+| `app/src/main/java/app/still/focus/Models.kt` | Data/backup codec, task selection, and saved-design compatibility |
+| `StillModel.kt` | Atomic local saves, import/export, and ownership-aware wallpaper sync |
+| `WallpaperPainter.kt` | Shared monochrome renderer for preview, PNG, and wallpaper setting |
+| `StillUi.kt`, `AttentionUi.kt` | Compose task editing, Studio, settings, and check-in setup/preview |
+| `CheckInController.kt`, `CheckInService.kt` | Device-local opt-in, listener recovery, unlock delivery, and suppression |
+| `CheckInCardView.kt`, `CheckInPanelGeometry.kt`, `CheckInBackdrop.kt` | Native interactive panel, shared 40% geometry, and blur/dim behavior |
+| `MainActivity.kt` | Lifecycle host and launcher shortcuts |
+| `app/src/test/`, `app/src/androidTest/` | JVM/Robolectric and isolated-device tests |
+| `.github/workflows/android.yml`, `tools/package.ps1` | CI checks and local delivery packaging |
+
+Kotlin filenames without a full prefix above live in `app/src/main/java/app/still/focus/`.
 
 ## Instrumentation
 
@@ -34,6 +50,12 @@ adb -s emulator-5554 shell am instrument -w app.still.focus.test/androidx.test.r
 Replace `emulator-5554` with the actual isolated emulator ID. The notification grant applies to Android 13+. Use a swipe-only keyguard without credentials. If `get-disabled` reports true, select Swipe in that emulator's Android screen-lock settings before running tests; a disabled lock cannot produce the lock/unlock cycle. Inspect results for skips: the unlock scenario requires overlay/notification grants and a nonsecure keyguard. The test guards do not protect against installing an APK on the wrong device.
 
 GitHub Actions runs JVM tests and lint, and builds debug, instrumentation, and optimized preview APKs. It does not execute device instrumentation. Downloadable CI artifacts are development builds, not production releases.
+
+## Package a preview
+
+After a matching optimized build, run `.\tools\package.ps1` from PowerShell 7. Add `-Build` to build and run JVM/lint checks first. The helper verifies version metadata and writes the APK, source ZIP, and SHA-256 checksums to ignored `dist/`.
+
+Local SDK paths, signing material, build caches, raw verification directories, and private captures are excluded from the source archive. Inspect the package contents before sharing. Keep validation records tied to the exact artifact and preserve published release assets when later changing repository documentation.
 
 ## Review expectations
 

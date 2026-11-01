@@ -1,0 +1,43 @@
+name: Bug report
+description: Report a reproducible problem with Still.
+title: "[Bug] "
+body:
+  - type: markdown
+    attributes:
+      value: "Use sample tasks and redact private notes, backups, photos, device identifiers, and signing files."
+  - type: input
+    id: version
+    attributes:
+      label: App version and build
+      placeholder: "0.4.3 preview, downloaded from Releases"
+    validations:
+      required: true
+  - type: input
+    id: device
+    attributes:
+      label: Device and Android version
+      placeholder: "Device model, Android version, navigation mode"
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Steps to reproduce
+      description: Include what you expected and what actually happened.
+      placeholder: |
+        1. Open ...
+        2. Tap ...
+        Expected:
+        Actual:
+    validations:
+      required: true
+  - type: textarea
+    id: checkin
+    attributes:
+      label: Check-in or wallpaper state
+      description: If relevant, include listener/permission status, cooldown/snooze, pending tasks, blur vs dimming, or auto-sync and wallpaper destination.
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Screenshots or diagnostics
+      description: Optional. Redact personal content before attaching it.
