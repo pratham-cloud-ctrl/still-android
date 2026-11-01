@@ -142,8 +142,8 @@ internal fun AttentionToday(data: AppData, busy: Boolean, onEdit: (Task) -> Unit
 }
 
 @Composable private fun AttentionTask(task: Task, primary: Boolean, modifier: Modifier, onEdit: () -> Unit, onCheck: () -> Unit) {
-    Column(modifier.fillMaxWidth().clip(FocusShape).background(if (primary) FocusAccent else FocusPanel).animateContentSize().padding(16.dp)) {
-        val foreground = if (primary) FocusBlack else if (task.done) FocusGrey else FocusWhite
+    Column(modifier.fillMaxWidth().clip(FocusShape).background(FocusPanel).animateContentSize().padding(16.dp)) {
+        val foreground = if (task.done) FocusGrey else FocusWhite
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(if (primary) "NOW" else if (task.done) "DONE" else if (task.focus) "FOCUS" else "NEXT", color = foreground,
                 fontSize = 10.sp, letterSpacing = 1.8.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))

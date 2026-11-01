@@ -168,14 +168,14 @@ class CheckInCardView(
             LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply { bottomMargin = dp(8) })
         top.forEachIndexed { index, task ->
             val primary = index == 0
-            val foreground = if (primary) dark else white
+            val foreground = white
             val card = LinearLayout(context).apply {
                 orientation = VERTICAL
                 setPadding(dp(10), dp(6), dp(10), dp(6))
                 background = GradientDrawable().apply {
-                    setColor(if (primary) white else Color.rgb(17, 17, 17))
+                    setColor(Color.rgb(17, 17, 17))
                     cornerRadius = dp(12).toFloat()
-                    setStroke(dp(1), if (primary) white else Color.rgb(68, 68, 68))
+                    setStroke(dp(1), Color.rgb(68, 68, 68))
                 }
             }
             val overdue = task.due.isNotBlank() && task.due < today.toString()
