@@ -20,6 +20,7 @@ import android.os.PowerManager
 import android.view.ViewGroup
 import android.view.Gravity
 import android.view.WindowManager
+import java.util.function.Consumer
 import androidx.core.content.ContextCompat
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -43,6 +44,7 @@ class CheckInService : Service() {
     private var unlockAttempt: Job? = null
     private var shownSinceScreenOff = false
     private var removeAudioListener: (() -> Unit)? = null
+    private var blurListener: Consumer<Boolean>? = null
     private val screenReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
             when (intent.action) {
@@ -193,6 +195,7 @@ class CheckInService : Service() {
             windows.addView(view, panelLayout())
             card = view
             shownSinceScreenOff = true
+            observeBackdrop(view)
             view.requestFocus()
             controller.markShown(); controller.markVisible(true)
         } catch (_: Exception) {
@@ -215,7 +218,29 @@ class CheckInService : Service() {
             PixelFormat.TRANSLUCENT).apply {
                 gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
                 title = "Still unlock check-in"
+                CheckInBackdrop.apply(this, resources.displayMetrics.density,
+                    Build.VERSION.SDK_INT >= 31 && runCatching { windows.isCrossWindowBlurEnabled }.getOrDefault(false))
             }
+    }
+
+    private fun observeBackdrop(view: CheckInCardView) {
+        if (Build.VERSION.SDK_INT < 31) return
+        val listener = Consumer<Boolean> { enabled ->
+            if (card !== view || !view.isAttachedToWindow) return@Consumer
+            val params = view.layoutParams as? WindowManager.LayoutParams ?: return@Consumer
+            CheckInBackdrop.apply(params, resources.displayMetrics.density, enabled)
+            try { windows.updateViewLayout(view, params) }
+            catch (_: Exception) { hideOverlay() }
+        }
+        blurListener = listener
+        try { windows.addCrossWindowBlurEnabledListener(mainExecutor, listener) }
+        catch (_: Exception) { stopObservingBackdrop() }
+    }
+
+    private fun stopObservingBackdrop() {
+        val listener = blurListener ?: return
+        blurListener = null
+        if (Build.VERSION.SDK_INT >= 31) runCatching { windows.removeCrossWindowBlurEnabledListener(listener) }
     }
 
     override fun onConfigurationChanged(newConfig: Configuration) {
@@ -227,6 +252,7 @@ class CheckInService : Service() {
     }
 
     private fun hideOverlay() {
+        stopObservingBackdrop()
         val current = card ?: return
         card = null
         try { windows.removeViewImmediate(current) } catch (_: IllegalArgumentException) { /* Already removed by Android. */ }

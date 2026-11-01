@@ -54,6 +54,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import java.util.function.Consumer
 
 internal val FocusBlack = Color(0xFF000000)
 internal val FocusWhite = Color(0xFFFFFFFF)
@@ -308,10 +309,32 @@ internal fun UnlockFocusScreen(data: AppData, onComplete: (String) -> Unit, onBo
                 if (window != null) {
                     window.setGravity(android.view.Gravity.BOTTOM)
                     window.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(android.graphics.Color.TRANSPARENT))
-                    window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_DIM_BEHIND)
                     WindowCompat.getInsetsController(window, window.decorView).apply {
                         isAppearanceLightStatusBars = false
                         isAppearanceLightNavigationBars = false
+                    }
+                }
+            }
+            DisposableEffect(dialogView) {
+                val window = (dialogView.parent as? DialogWindowProvider)?.window
+                val manager = context.getSystemService(android.view.WindowManager::class.java)
+                var active = true
+                fun updateBackdrop(enabled: Boolean) {
+                    if (!active || window == null) return
+                    val params = window.attributes
+                    CheckInBackdrop.apply(params, context.resources.displayMetrics.density, enabled)
+                    window.attributes = params
+                }
+                updateBackdrop(Build.VERSION.SDK_INT >= 31 && runCatching { manager.isCrossWindowBlurEnabled }.getOrDefault(false))
+                val listener = if (Build.VERSION.SDK_INT >= 31 && window != null) {
+                    Consumer<Boolean> { enabled -> updateBackdrop(enabled) }.also {
+                        runCatching { manager.addCrossWindowBlurEnabledListener(context.mainExecutor, it) }
+                    }
+                } else null
+                onDispose {
+                    active = false
+                    if (Build.VERSION.SDK_INT >= 31 && listener != null) {
+                        runCatching { manager.removeCrossWindowBlurEnabledListener(listener) }
                     }
                 }
             }

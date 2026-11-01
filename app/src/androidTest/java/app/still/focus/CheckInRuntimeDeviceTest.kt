@@ -152,6 +152,11 @@ class CheckInRuntimeDeviceTest {
         }
         val section = Regex("(?ms)^  Window #\\d+ Window\\{[^\\r\\n]*Still unlock check-in.*?(?=^  Window #|\\z)")
             .find(windows)?.value ?: error("No actual check-in window")
+        assertTrue("The background must be dimmed", section.contains("DIM_BEHIND"))
+        assertFalse("Taps must not pass through to obscured apps", section.contains("NOT_TOUCH_MODAL"))
+        if (Build.VERSION.SDK_INT >= 31 && app.getSystemService(WindowManager::class.java).isCrossWindowBlurEnabled) {
+            assertTrue("Supported native blur must be enabled behind the panel", section.contains("BLUR_BEHIND"))
+        }
         val frames = Regex("Frames: parent=\\[(-?\\d+),(-?\\d+)\\]\\[(-?\\d+),(-?\\d+)\\].*?frame=\\[(-?\\d+),(-?\\d+)\\]\\[(-?\\d+),(-?\\d+)\\]")
             .find(section)?.groupValues?.drop(1)?.map(String::toInt) ?: error("No fitted window bounds")
         val parent = Rect(frames[0], frames[1], frames[2], frames[3])
