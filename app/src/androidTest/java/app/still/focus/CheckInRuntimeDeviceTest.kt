@@ -142,7 +142,7 @@ class CheckInRuntimeDeviceTest {
         assertFalse(controller.options.value.enabled)
     }
 
-    @androidx.annotation.RequiresApi(31)
+    @androidx.test.filters.SdkSuppress(minSdkVersion = 31)
     @Test fun actualOverlayRespondsToBlurAvailabilityAndRemovesBackdropWhenDismissed() {
         assumeTrue("Native cross-window blur availability starts at Android 12", Build.VERSION.SDK_INT >= 31)
         assumeTrue("Grant overlay access on the emulator before this scenario", Settings.canDrawOverlays(app))
@@ -152,7 +152,9 @@ class CheckInRuntimeDeviceTest {
         check(original in setOf("null", "0", "1")) { "Unexpected emulator blur override" }
         val windows = app.getSystemService(WindowManager::class.java)
         try {
-            shell("wm disable-blur true")
+            shell("settings put global disable_window_blurs 1")
+            assertEquals("Emulator blur-disable override was not applied", "1",
+                shellOutput("settings get global disable_window_blurs").trim())
             eventually { !windows.isCrossWindowBlurEnabled }
             shell("am start -W -n app.still.focus/.MainActivity -a app.still.focus.CHECK_IN")
             eventually { controller.mainForeground }
@@ -169,7 +171,9 @@ class CheckInRuntimeDeviceTest {
                 section.contains("DIM_BEHIND") && !section.contains("BLUR_BEHIND")
             }
 
-            shell("wm disable-blur false")
+            shell("settings put global disable_window_blurs 0")
+            assertEquals("Emulator blur-disable override was not cleared", "0",
+                shellOutput("settings get global disable_window_blurs").trim())
             SystemClock.sleep(500)
             val blurAvailable = windows.isCrossWindowBlurEnabled
             // Hardware may keep blur unavailable even after the developer override is cleared.
@@ -194,29 +198,43 @@ class CheckInRuntimeDeviceTest {
             .find(shellOutput("dumpsys window windows"))?.value.orEmpty()
 
     private fun assertCompactBottomWindow() {
-        val root = instrumentation.uiAutomation.rootInActiveWindow ?: error("No overlay window")
-        val bounds = Rect().also(root::getBoundsInScreen)
         // The app-context metrics can differ from the overlay's fitted system-bar area.
-        // Compare the actual window frame against its own WindowManager parent bounds.
-        val windows = instrumentation.uiAutomation.executeShellCommand("dumpsys window windows").use { descriptor ->
-            android.os.ParcelFileDescriptor.AutoCloseInputStream(descriptor).bufferedReader().use { it.readText() }
+        // Wait for nonzero fitted frames; addView can precede the first completed layout.
+        var section = ""
+        var parent = Rect()
+        var frame = Rect()
+        try {
+            eventually {
+                section = checkInWindowSection()
+                val frames = Regex("Frames: parent=\\[(-?\\d+),(-?\\d+)\\]\\[(-?\\d+),(-?\\d+)\\].*?frame=\\[(-?\\d+),(-?\\d+)\\]\\[(-?\\d+),(-?\\d+)\\]")
+                    .find(section)?.groupValues?.drop(1)?.map(String::toInt)
+                if (frames == null) false else {
+                    parent = Rect(frames[0], frames[1], frames[2], frames[3])
+                    frame = Rect(frames[4], frames[5], frames[6], frames[7])
+                    parent.height() > 0 && frame.height() > 0 && frame.width() > 0 &&
+                        kotlin.math.abs(CheckInPanelGeometry.height(parent.height()) - frame.height()) <= 2 &&
+                        parent.bottom == frame.bottom
+                }
+            }
+        } catch (failure: AssertionError) {
+            throw AssertionError("No stable bottom 40% window: frame=$frame parent=$parent", failure)
         }
-        val section = Regex("(?ms)^  Window #\\d+ Window\\{[^\\r\\n]*Still unlock check-in.*?(?=^  Window #|\\z)")
-            .find(windows)?.value ?: error("No actual check-in window")
+        val bounds = Rect()
+        eventually {
+            instrumentation.uiAutomation.rootInActiveWindow?.getBoundsInScreen(bounds)
+            bounds.height() > 0 && bounds.height() == frame.height()
+        }
         assertTrue("The background must be dimmed", section.contains("DIM_BEHIND"))
         assertFalse("Taps must not pass through to obscured apps", section.contains("NOT_TOUCH_MODAL"))
         if (Build.VERSION.SDK_INT >= 31 && app.getSystemService(WindowManager::class.java).isCrossWindowBlurEnabled) {
             assertTrue("Supported native blur must be enabled behind the panel", section.contains("BLUR_BEHIND"))
         }
-        val frames = Regex("Frames: parent=\\[(-?\\d+),(-?\\d+)\\]\\[(-?\\d+),(-?\\d+)\\].*?frame=\\[(-?\\d+),(-?\\d+)\\]\\[(-?\\d+),(-?\\d+)\\]")
-            .find(section)?.groupValues?.drop(1)?.map(String::toInt) ?: error("No fitted window bounds")
-        val parent = Rect(frames[0], frames[1], frames[2], frames[3])
-        val frame = Rect(frames[4], frames[5], frames[6], frames[7])
+        assertTrue("Fitted window must be nonzero: frame=$frame parent=$parent", parent.height() > 0 && frame.height() > 0 && frame.width() > 0)
         assertTrue("Popup must occupy 40% of usable height: $frame / $parent",
             kotlin.math.abs(CheckInPanelGeometry.height(parent.height()) - frame.height()) <= 2)
-        assertEquals("Popup must sit immediately above navigation", parent.bottom, frame.bottom)
-        assertTrue("Upper screen must remain uncovered", frame.top > parent.top + parent.height() * .5)
-        assertEquals("Accessibility root must match the real panel height", frame.height(), bounds.height())
+        assertEquals("Popup must sit immediately above navigation: frame=$frame parent=$parent", parent.bottom, frame.bottom)
+        assertTrue("Upper screen must remain uncovered: frame=$frame parent=$parent", frame.top > parent.top + parent.height() * .5)
+        assertEquals("Accessibility root must match the real panel height: root=$bounds frame=$frame parent=$parent", frame.height(), bounds.height())
     }
 
     private fun unlockCycle() {
