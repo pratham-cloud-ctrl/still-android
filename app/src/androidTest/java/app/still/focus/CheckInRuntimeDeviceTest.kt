@@ -145,13 +145,22 @@ class CheckInRuntimeDeviceTest {
     private fun assertCompactBottomWindow() {
         val root = instrumentation.uiAutomation.rootInActiveWindow ?: error("No overlay window")
         val bounds = Rect().also(root::getBoundsInScreen)
-        val metrics = app.getSystemService(WindowManager::class.java).currentWindowMetrics
-        val bars = metrics.windowInsets.getInsetsIgnoringVisibility(android.view.WindowInsets.Type.systemBars())
-        val available = metrics.bounds.height() - bars.top - bars.bottom
-        assertTrue("Popup must occupy 30% of available height: $bounds / $available",
-            kotlin.math.abs(CheckInPanelGeometry.height(available) - bounds.height()) <= 4)
-        assertTrue("Popup must sit at the bottom", bounds.bottom >= metrics.bounds.bottom - bars.bottom - 4)
-        assertTrue("Upper screen must remain uncovered", bounds.top > metrics.bounds.height() * .5)
+        // The app-context metrics can differ from the overlay's fitted system-bar area.
+        // Compare the actual window frame against its own WindowManager parent bounds.
+        val windows = instrumentation.uiAutomation.executeShellCommand("dumpsys window windows").use { descriptor ->
+            android.os.ParcelFileDescriptor.AutoCloseInputStream(descriptor).bufferedReader().use { it.readText() }
+        }
+        val section = Regex("(?ms)^  Window #\\d+ Window\\{[^\\r\\n]*Still unlock check-in.*?(?=^  Window #|\\z)")
+            .find(windows)?.value ?: error("No actual check-in window")
+        val frames = Regex("Frames: parent=\\[(-?\\d+),(-?\\d+)\\]\\[(-?\\d+),(-?\\d+)\\].*?frame=\\[(-?\\d+),(-?\\d+)\\]\\[(-?\\d+),(-?\\d+)\\]")
+            .find(section)?.groupValues?.drop(1)?.map(String::toInt) ?: error("No fitted window bounds")
+        val parent = Rect(frames[0], frames[1], frames[2], frames[3])
+        val frame = Rect(frames[4], frames[5], frames[6], frames[7])
+        assertTrue("Popup must occupy 30% of usable height: $frame / $parent",
+            kotlin.math.abs(CheckInPanelGeometry.height(parent.height()) - frame.height()) <= 2)
+        assertEquals("Popup must sit immediately above navigation", parent.bottom, frame.bottom)
+        assertTrue("Upper screen must remain uncovered", frame.top > parent.top + parent.height() * .5)
+        assertEquals("Accessibility root must match the real panel height", frame.height(), bounds.height())
     }
 
     private fun unlockCycle() {
