@@ -18,11 +18,13 @@ On Windows use `.\gradlew.bat` with the same arguments. The optional `tools/pack
 
 | Path | Responsibility |
 | --- | --- |
-| `app/src/main/java/app/still/focus/Models.kt` | Data/backup codec, task selection, and saved-design compatibility |
-| `StillModel.kt` | Atomic local saves, import/export, and ownership-aware wallpaper sync |
-| `WallpaperPainter.kt` | Shared monochrome renderer for preview, PNG, and wallpaper setting |
-| `StillUi.kt`, `AttentionUi.kt` | Compose task editing, Studio, settings, and check-in setup/preview |
-| `CheckInController.kt`, `CheckInService.kt` | Device-local opt-in, listener recovery, unlock delivery, and suppression |
+| `app/src/main/java/app/still/focus/Models.kt` | Explicit Today/This week membership, JSON v1 compatibility, list selection, and saved designs |
+| `StillModel.kt` | Atomic saves before publishing state, import/export, and ownership-aware static sync that protects active live Home wallpaper |
+| `WallpaperPainter.kt` | Shared monochrome renderer for single-list pages, Today + week output, PNGs, and wallpaper setting |
+| `StillWallpaperService.kt` | Native live-wallpaper engines, visible-state data observation, cached day/week/split pages, and lifecycle cleanup |
+| `SwipeWallpaperPages.kt` | Launcher-offset phase/parity, missing-offset fallback, bounded page dimensions, and render snapshots that exclude private notes |
+| `StillUi.kt`, `AttentionUi.kt` | List selectors/editor membership, Studio layouts/swipe preview, Android's live-wallpaper chooser, and Today check-in setup/preview |
+| `CheckInController.kt`, `CheckInService.kt` | Device-local opt-in, listener recovery, Today-only unlock delivery, and suppression |
 | `CheckInCardView.kt`, `CheckInPanelGeometry.kt`, `CheckInBackdrop.kt` | Native interactive panel, shared 40% geometry, and blur/dim behavior |
 | `MainActivity.kt` | Lifecycle host and launcher shortcuts |
 | `app/src/test/`, `app/src/androidTest/` | JVM/Robolectric and isolated-device tests |
@@ -61,6 +63,8 @@ Local SDK paths, signing material, build caches, raw verification directories, a
 
 - Keep the interface, wallpapers, and popup black, white, and neutral gray, including pressed, disabled, and error states. Preserve visible text and accessibility state for completion and urgency.
 - Preserve saved task/backups compatibility and ownership-aware wallpaper sync. A wallpaper selected outside Still must not be overwritten automatically.
+- Keep Today/This week membership manual and independent of due dates. Confirm legacy tasks remain in Today, both lists survive backup/restore, and check-ins remain scoped to Today.
+- Treat launcher offsets as optional. Missing offsets use split output; a reported positive page step without offset motion may not be detectable, so keep the explicit Today + week layout available. Verify actual launcher behavior separately from offset-model tests.
 - Keep unlock check-ins optional, with reachable Continue, Snooze, and Turn off controls. Grant physical-phone permissions through Android's user-facing settings.
 - Validate meaningful behavior changes with appropriate tests and record which APK/device/API was exercised. Build success is separate from real-device reliability, accessibility, battery, and frame-time qualification.
 - Use public sample tasks in screenshots and keep device identifiers and machine paths out of shared evidence. Local raw verification folders are ignored; publish a concise, sanitized validation summary.

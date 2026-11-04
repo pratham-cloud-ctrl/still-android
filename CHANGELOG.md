@@ -2,6 +2,15 @@
 
 Still is currently a development preview. Each verification record applies to its exact build; earlier results do not establish later builds' device behavior.
 
+## 0.5.0 — Today and this week
+
+- Added independent Today and This week lists, top-level selectors, and task-editor membership choice. Existing tasks remain in Today.
+- Added Single list, Today + Week top/bottom, and native live Swipe pages wallpaper layouts.
+- Adjacent Home pages alternate lists when the launcher supplies usable offsets; otherwise both lists use the top/bottom fallback. Swipe pages PNG export uses the same static fallback.
+- Kept unlock check-ins scoped to Today tasks and extended JSON v1 backups to preserve list membership and layout choice.
+
+[Details](docs/CHANGES-0.5.0.md) · [Verification](docs/VALIDATION-0.5.0.md)
+
 ## 0.4.3 — Focused popup backdrop
 
 - Strong native blur and dimming behind the sharp 40% unlock panel and its preview.
