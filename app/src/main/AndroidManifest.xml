@@ -15,6 +15,13 @@
         <service android:name=".CheckInService" android:exported="false" android:foregroundServiceType="specialUse">
             <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="Explicitly enabled unlock task check-ins. Maintains a system USER_PRESENT broadcast listener and presents the user's top tasks only after unlock. Has a visible stop notification and no boot restart, keyguard replacement, full-screen intents, or accessibility service." />
         </service>
+        <service android:name=".StillWallpaperService" android:exported="true" android:permission="android.permission.BIND_WALLPAPER"
+            android:label="@string/day_week_wallpaper_name">
+            <intent-filter>
+                <action android:name="android.service.wallpaper.WallpaperService" />
+            </intent-filter>
+            <meta-data android:name="android.service.wallpaper" android:resource="@xml/day_week_wallpaper" />
+        </service>
         <provider android:name="androidx.core.content.FileProvider" android:authorities="${applicationId}.files" android:exported="false" android:grantUriPermissions="true">
             <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/file_paths" />
         </provider>

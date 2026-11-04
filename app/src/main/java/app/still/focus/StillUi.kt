@@ -2,6 +2,8 @@
 package app.still.focus
 
 import android.content.Intent
+import android.content.ComponentName
+import android.app.WallpaperManager
 import android.graphics.Bitmap
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -13,6 +15,8 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
@@ -52,6 +56,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.launch
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneOffset
@@ -96,6 +101,7 @@ fun StillApp(model: StillModel = viewModel(), requestAction: String = "", onActi
     val loadError by model.loadError.collectAsStateWithLifecycle()
     val context = LocalContext.current
     var tab by rememberSaveable { mutableIntStateOf(0) }
+    var selectedTaskList by rememberSaveable { mutableStateOf(TaskList.DAY) }
     var editingId by rememberSaveable { mutableStateOf<String?>(null) }
     var editorOpen by rememberSaveable { mutableStateOf(false) }
     var applyOpen by rememberSaveable { mutableStateOf(false) }
@@ -103,6 +109,20 @@ fun StillApp(model: StillModel = viewModel(), requestAction: String = "", onActi
     var restoreOpen by rememberSaveable { mutableStateOf(false) }
     var freshOpen by rememberSaveable { mutableStateOf(false) }
     val snackbar = remember { SnackbarHostState() }
+    val uiScope = rememberCoroutineScope()
+    val liveWallpaper = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { repo.refresh() }
+    val openWallpaper: () -> Unit = {
+        if (data?.design?.wallpaperLayout == WallpaperLayout.SWIPE) {
+            try {
+                liveWallpaper.launch(Intent(WallpaperManager.ACTION_CHANGE_LIVE_WALLPAPER).putExtra(
+                    WallpaperManager.EXTRA_LIVE_WALLPAPER_COMPONENT, ComponentName(context, StillWallpaperService::class.java)))
+            } catch (_: android.content.ActivityNotFoundException) {
+                uiScope.launch { snackbar.showSnackbar("Live wallpaper isn't available here. Choose Today + week in Studio.") }
+            } catch (_: SecurityException) {
+                uiScope.launch { snackbar.showSnackbar("Android blocked live wallpaper. Choose Today + week in Studio.") }
+            }
+        } else applyOpen = true
+    }
     val export = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("image/png")) { it?.let(repo::exportImage) }
     val backup = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { it?.let(repo::backup) }
     val restore = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { it?.let(repo::restore) }
@@ -118,7 +138,7 @@ fun StillApp(model: StillModel = viewModel(), requestAction: String = "", onActi
     }
     LaunchedEffect(requestAction, data?.onboarded) {
         if (data?.onboarded == true) {
-            if (requestAction == "app.still.focus.ADD_TASK") { tab = 0; editingId = null; editorOpen = true }
+            if (requestAction == "app.still.focus.ADD_TASK") { tab = 0; selectedTaskList = TaskList.DAY; editingId = null; editorOpen = true }
             if (requestAction == "app.still.focus.STUDIO") { tab = 1 }
             if (requestAction == "app.still.focus.CHECK_IN") { tab = 2 }
             if (requestAction.isNotEmpty()) onActionConsumed()
@@ -172,10 +192,10 @@ fun StillApp(model: StillModel = viewModel(), requestAction: String = "", onActi
                         Header(busy, darkSurface)
                         AnimatedContent(targetState = tab, transitionSpec = { fadeIn(tween(170)) togetherWith fadeOut(tween(100)) }, label = "screen") { screen ->
                             when (screen) {
-                                0 -> AttentionToday(value, onEdit = { editingId = it.id; editorOpen = true },
+                                0 -> AttentionToday(value, selectedList = selectedTaskList, onSelectList = { selectedTaskList = it }, onEdit = { editingId = it.id; editorOpen = true },
                                     onCheck = { t -> repo.change { s -> s.copy(tasks = s.tasks.map { if (it.id == t.id) it.copy(done = !it.done) else it }) } },
-                                    onStudio = { tab = 1 }, onApply = { applyOpen = true }, onCheckIn = { tab = 2 }, busy = busy)
-                                1 -> Studio(value, onDesign = { transform -> repo.change { it.copy(design = transform(it.design)) } }, onApply = { applyOpen = true },
+                                    onStudio = { tab = 1 }, onApply = openWallpaper, onCheckIn = { tab = 2 }, busy = busy)
+                                1 -> Studio(value, onDesign = { transform -> repo.change { it.copy(design = transform(it.design)) } }, onApply = openWallpaper,
                                     onPhoto = { photo.launch(androidx.activity.result.PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
                                     onExport = { export.launch("Still-wallpaper-${LocalDate.now()}.png") }, onShare = repo::shareImage, busy = busy)
                                 2 -> UnlockFocusScreen(value, onComplete = { id -> repo.change { s -> s.copy(tasks = s.tasks.map { if (it.id == id) it.copy(done = true) else it }) } },
@@ -186,8 +206,9 @@ fun StillApp(model: StillModel = viewModel(), requestAction: String = "", onActi
                         }
                     }
                 }
-                if (editorOpen) TaskEditor(value.tasks.find { it.id == editingId }, value.tasks, onDismiss = { editorOpen = false }, onSave = {
-                    repo.saveTask(it) { editorOpen = false }
+                if (editorOpen) TaskEditor(value.tasks.find { it.id == editingId }, value.tasks, defaultList = selectedTaskList, onDismiss = { editorOpen = false }, onSave = {
+                    val savedList = it.list
+                    repo.saveTask(it) { selectedTaskList = savedList; editorOpen = false }
                 }, onDelete = { repo.deleteTask(it); editorOpen = false }, onMove = { t, direction -> repo.move(t, direction) })
                 if (applyOpen) ApplySheet(value, busy, onDismiss = { applyOpen = false }, onApply = {
                     repo.apply(it); applyOpen = false
@@ -378,13 +399,16 @@ private fun dateLabel(due: String): String = runCatching {
 
 @Composable private fun Eyebrow(text: String, color: Color = Accent) = Text(text, fontSize = 9.sp, letterSpacing = 1.5.sp, fontWeight = FontWeight.SemiBold, color = color)
 
-@Composable private fun PhonePreview(value: AppData, modifier: Modifier = Modifier, clock: Boolean = false, ratio: Float = 9f/19.5f) {
+@Composable private fun PhonePreview(value: AppData, modifier: Modifier = Modifier, clock: Boolean = false, ratio: Float = 9f/19.5f, livePage: TaskList? = null) {
     val context = LocalContext.current
     val focusStyle = value.design.wallpaperStyle == WallpaperStyle.FOCUS
     val guideColor = if (focusStyle) FocusWhite else Color(value.design.palette.ink)
     val snapshot = value
-    val preview by produceState<Bitmap?>(null, snapshot.tasks, snapshot.design, ratio, LocalDate.now()) {
-        this.value = withContext(Dispatchers.Default) { WallpaperPainter.render(snapshot, 360, (360/ratio).toInt(), context.filesDir) }
+    val preview by produceState<Bitmap?>(null, snapshot.tasks, snapshot.design, ratio, livePage, LocalDate.now()) {
+        this.value = withContext(Dispatchers.Default) {
+            if (livePage == null) WallpaperPainter.render(snapshot, 360, (360/ratio).toInt(), context.filesDir)
+            else WallpaperPainter.renderPage(snapshot, 360, (360/ratio).toInt(), context.filesDir, livePage)
+        }
     }
     Box(modifier.aspectRatio(ratio).clip(RoundedCornerShape(22.dp)).background(if (focusStyle) FocusBlack else Color(value.design.palette.background))
         .border(3.dp, Color(0xFFFFFFFF), RoundedCornerShape(22.dp)).semantics { contentDescription = "Wallpaper preview" }) {
@@ -400,6 +424,22 @@ private fun dateLabel(due: String): String = runCatching {
     }
 }
 
+@Composable internal fun TaskListChoices(selected: TaskList, onSelect: (TaskList) -> Unit, dark: Boolean = false, tagPrefix: String) {
+    FlowRow(Modifier.fillMaxWidth().selectableGroup(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        TaskList.entries.forEach { list ->
+            FilterChip(selected = selected == list, onClick = { onSelect(list) }, label = { Text(list.label) },
+                modifier = Modifier.testTag("$tagPrefix-${list.name.lowercase()}"),
+                colors = FilterChipDefaults.filterChipColors(
+                    containerColor = if (dark) FocusBlack else Paper,
+                    labelColor = if (dark) Color(0xFFB8B8B8) else Muted,
+                    selectedContainerColor = if (dark) FocusWhite else Ink,
+                    selectedLabelColor = if (dark) FocusBlack else Paper),
+                border = FilterChipDefaults.filterChipBorder(enabled = true, selected = selected == list,
+                    borderColor = if (dark) Color(0xFF555555) else Line))
+        }
+    }
+}
+
 @Composable private fun Studio(value: AppData, onDesign: ((Design) -> Design) -> Unit, onApply: () -> Unit, onPhoto: () -> Unit,
     onExport: () -> Unit, onShare: () -> Unit, busy: Boolean) {
     val d = value.design
@@ -407,11 +447,29 @@ private fun dateLabel(due: String): String = runCatching {
     var heading by rememberSaveable(d.heading) { mutableStateOf(d.heading) }
     var localPlacement by remember(d.placement) { mutableFloatStateOf(d.placement) }
     var localScale by remember(d.textScale) { mutableFloatStateOf(d.textScale) }
+    val pages = rememberPagerState(pageCount = { 2 })
     LazyColumn(Modifier.fillMaxSize().testTag("studio-list"), contentPadding = PaddingValues(24.dp, 10.dp, 24.dp, 32.dp), verticalArrangement = Arrangement.spacedBy(22.dp)) {
         item {
             Eyebrow("PUT YOUR PRIORITIES IN SIGHT")
             Spacer(Modifier.height(9.dp)); Text("Make it hard to miss.", fontFamily = BodyFont, fontWeight = FontWeight.Bold, fontSize = 30.sp, color = Ink)
-            Spacer(Modifier.height(7.dp)); Text("Two layouts. Only black and white.", fontSize = 13.sp, color = Muted)
+            Spacer(Modifier.height(7.dp)); Text("Two lists. Only black and white.", fontSize = 13.sp, color = Muted)
+        }
+        item {
+            Text("ON YOUR WALLPAPER", fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                WallpaperLayout.entries.forEach { layout ->
+                    FilterChip(selected = d.wallpaperLayout == layout, onClick = { onDesign { it.copy(wallpaperLayout = layout) } },
+                        label = { Text(layout.label) }, modifier = Modifier.testTag("layout-${layout.name.lowercase()}"))
+                }
+            }
+            if (d.wallpaperLayout == WallpaperLayout.SINGLE) {
+                TaskListChoices(d.wallpaperList, { selected -> onDesign { it.copy(wallpaperList = selected) } }, tagPrefix = "wallpaper-list")
+            }
+            Text(when (d.wallpaperLayout) {
+                WallpaperLayout.SINGLE -> "One list, with room to focus."
+                WallpaperLayout.DAY_WEEK -> "Today at the top. This week at the bottom. Works on Home or Lock."
+                WallpaperLayout.SWIPE -> "Today and This week on adjacent Home screens. Requires launcher wallpaper scrolling. If pages don't change, choose Today + week. Android will ask you to confirm."
+            }, fontSize = 12.sp, lineHeight = 18.sp, color = Muted)
         }
         item {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -424,14 +482,24 @@ private fun dateLabel(due: String): String = runCatching {
         }
         item {
             Column(Modifier.fillMaxWidth().clip(CardShape).background(Color(0xFFF2F2F2)).padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                PhonePreview(value.copy(design = d.copy(placement = localPlacement, textScale = localScale)), Modifier.width(204.dp), clock = true)
+                if (d.wallpaperLayout == WallpaperLayout.SWIPE) {
+                    HorizontalPager(state = pages, modifier = Modifier.fillMaxWidth().testTag("wallpaper-pages")) { page ->
+                        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                            PhonePreview(value.copy(design = d.copy(wallpaperLayout = WallpaperLayout.SINGLE,
+                                wallpaperList = TaskList.entries[page], placement = localPlacement, textScale = localScale)),
+                                Modifier.width(204.dp), clock = true, livePage = TaskList.entries[page])
+                        }
+                    }
+                    Spacer(Modifier.height(10.dp))
+                    Text("${TaskList.entries[pages.currentPage].label} · Swipe the preview", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                } else PhonePreview(value.copy(design = d.copy(placement = localPlacement, textScale = localScale)), Modifier.width(204.dp), clock = true)
                 Spacer(Modifier.height(12.dp))
                 Text("Clock shown as a guide · never part of the image", fontSize = 10.sp, color = Muted)
             }
         }
         item {
             Button(onClick = onApply, enabled = !busy, modifier = Modifier.fillMaxWidth().heightIn(min = 54.dp).testTag("set-wallpaper"), shape = RoundedCornerShape(18.dp)) {
-                Mark("frame", Modifier.size(18.dp), Paper); Spacer(Modifier.width(10.dp)); Text("Set wallpaper")
+                Mark("frame", Modifier.size(18.dp), Paper); Spacer(Modifier.width(10.dp)); Text(if (d.wallpaperLayout == WallpaperLayout.SWIPE) "Set swipe wallpaper" else "Set wallpaper")
             }
         }
         if (d.wallpaperStyle == WallpaperStyle.EDITORIAL) item {
@@ -474,6 +542,7 @@ private fun dateLabel(due: String): String = runCatching {
             SectionTitle(if (d.wallpaperStyle == WallpaperStyle.FOCUS) "01" else "03", if (d.wallpaperStyle == WallpaperStyle.FOCUS) "Position & size" else "Make room for your words")
             Spacer(Modifier.height(12.dp))
             if (d.wallpaperStyle == WallpaperStyle.EDITORIAL) {
+            if (d.wallpaperLayout != WallpaperLayout.DAY_WEEK) {
             Surface(onClick = { heading = d.heading; headingOpen = true }, shape = RoundedCornerShape(16.dp), color = Color(0xFFF2F2F2)) {
                 Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) { Text("WALLPAPER HEADING", fontSize = 9.sp, letterSpacing = 1.sp, color = Muted)
@@ -482,15 +551,18 @@ private fun dateLabel(due: String): String = runCatching {
                 }
             }
             Spacer(Modifier.height(12.dp))
+            }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 FilterChip(d.serif, onClick = { onDesign { it.copy(serif = true) } }, label = { Text("Editorial serif", fontFamily = Editorial) })
                 FilterChip(!d.serif, onClick = { onDesign { it.copy(serif = false) } }, label = { Text("Modern sans") })
             }
             Spacer(Modifier.height(12.dp))
             }
-            SliderLabel("List position", "Higher", "Lower")
-            Slider(value = localPlacement, onValueChange = { localPlacement = it }, valueRange = .22f.. .60f,
-                onValueChangeFinished = { onDesign { it.copy(placement = localPlacement) } }, modifier = Modifier.semantics { contentDescription = "List position" })
+            if (d.wallpaperLayout != WallpaperLayout.DAY_WEEK) {
+                SliderLabel("List position", "Higher", "Lower")
+                Slider(value = localPlacement, onValueChange = { localPlacement = it }, valueRange = .22f.. .60f,
+                    onValueChangeFinished = { onDesign { it.copy(placement = localPlacement) } }, modifier = Modifier.semantics { contentDescription = "List position" })
+            }
             SliderLabel("Text size", "Smaller", "Larger")
             Slider(value = localScale, onValueChange = { localScale = it }, valueRange = .8f..1.3f,
                 onValueChangeFinished = { onDesign { it.copy(textScale = localScale) } }, modifier = Modifier.semantics { contentDescription = "Wallpaper text size" })
@@ -508,7 +580,11 @@ private fun dateLabel(due: String): String = runCatching {
                 OutlinedButton(onClick = onExport, enabled = !busy, modifier = Modifier.weight(1f).heightIn(min = 50.dp), border = BorderStroke(1.dp, Line)) { Mark("download", Modifier.size(18.dp)); Spacer(Modifier.width(8.dp)); Text("Save PNG") }
                 OutlinedButton(onClick = onShare, enabled = !busy, modifier = Modifier.weight(1f).heightIn(min = 50.dp), border = BorderStroke(1.dp, Line)) { Mark("share", Modifier.size(18.dp)); Spacer(Modifier.width(8.dp)); Text("Share") }
             }
-            Spacer(Modifier.height(14.dp)); Text(if (d.wallpaperStyle == WallpaperStyle.FOCUS)
+            Spacer(Modifier.height(14.dp)); Text(if (d.wallpaperLayout == WallpaperLayout.SWIPE)
+                "Live wallpaper follows saved changes while visible. PNG exports show Today above This week. Lock screens do not swipe between pages."
+                else if (d.wallpaperLayout == WallpaperLayout.DAY_WEEK)
+                "Each list has its own space and progress. Extra tasks stay in Still; overflow is shown when the wallpaper is full."
+                else if (d.wallpaperStyle == WallpaperStyle.FOCUS)
                 "Focus highlights up to 3 pending priorities. Starred tasks come first, then overdue and due-today tasks. Extra tasks stay in Still. Adjust the position for your clock and icons."
                 else "A wallpaper can show up to 8 tasks, depending on your layout. Extra tasks stay in your list. Your launcher may crop the image; adjust the list position to make room for icons.", fontSize = 11.sp, lineHeight = 17.sp, color = Muted)
         }
@@ -556,7 +632,8 @@ private fun dateLabel(due: String): String = runCatching {
         item {
             SectionTitle("01", "Your attention, your controls")
             SettingsAction("lock", "Unlock check-in", "Every unlock, cooldown, snooze, and Stop", true, onCheckIn)
-            ToggleRow("Keep wallpaper in sync", "Update after you change tasks or design", value.autoSync, onSync)
+            ToggleRow("Keep wallpaper in sync", "Static images · update after task or design edits", value.autoSync, onSync)
+            Text("Swipe wallpaper follows saved list changes live. This switch controls static images.", fontSize = 11.sp, lineHeight = 17.sp, color = Muted)
             Text(if (value.lastApplied == 0L) "Starts after you set your first Still wallpaper." else "Connected to ${value.destination.label.lowercase()}. If you change wallpaper elsewhere, sync pauses automatically.", fontSize = 12.sp, lineHeight = 18.sp, color = Muted)
             Spacer(Modifier.height(10.dp)); Text("The date updates when Still opens. Wallpaper sync needs no timer or notifications. Optional unlock check-ins use an ongoing notification while enabled.", fontSize = 11.sp, lineHeight = 17.sp, color = Muted)
             Spacer(Modifier.height(10.dp)); Text("For a quicker start, long-press the Still app icon to add a task or jump straight to Studio.", fontSize = 11.sp, lineHeight = 17.sp, color = Muted)
@@ -592,13 +669,14 @@ private fun dateLabel(due: String): String = runCatching {
     }
 }
 
-@Composable private fun TaskEditor(task: Task?, allTasks: List<Task>, onDismiss: () -> Unit, onSave: (Task) -> Unit,
+@Composable private fun TaskEditor(task: Task?, allTasks: List<Task>, defaultList: TaskList, onDismiss: () -> Unit, onSave: (Task) -> Unit,
     onDelete: (Task) -> Unit, onMove: (Task, Int) -> Unit) {
     val draftId = rememberSaveable(task?.id) { task?.id ?: java.util.UUID.randomUUID().toString() }
     var title by rememberSaveable(task?.id) { mutableStateOf(task?.title.orEmpty()) }
     var note by rememberSaveable(task?.id) { mutableStateOf(task?.note.orEmpty()) }
     var focus by rememberSaveable(task?.id) { mutableStateOf(task?.focus ?: false) }
     var due by rememberSaveable(task?.id) { mutableStateOf(task?.due.orEmpty()) }
+    var taskList by rememberSaveable(task?.id) { mutableStateOf(task?.list ?: defaultList) }
     var dateOpen by rememberSaveable { mutableStateOf(false) }
     var deleteOpen by rememberSaveable { mutableStateOf(false) }
     ModalBottomSheet(onDismissRequest = onDismiss, containerColor = Paper, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
@@ -610,6 +688,8 @@ private fun dateLabel(due: String): String = runCatching {
             OutlinedTextField(title, onValueChange = { if (it.length <= 160) title = it.replace('\n',' ') },
                 modifier = Modifier.fillMaxWidth().testTag("task-title"), label = { Text("What would you like to do?") }, shape = RoundedCornerShape(16.dp),
                 supportingText = { Text("${title.length}/160", fontSize = 10.sp) }, maxLines = 3, keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next))
+            Text("LIST", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Muted)
+            TaskListChoices(taskList, { taskList = it }, tagPrefix = "task-list-choice")
             OutlinedTextField(note, onValueChange = { if (it.length <= 1000) note = it }, modifier = Modifier.fillMaxWidth().testTag("task-note"),
                 label = { Text("A note, just for you") }, supportingText = { Text("Notes stay off your wallpaper", fontSize = 10.sp) }, shape = RoundedCornerShape(16.dp), minLines = 2, maxLines = 4)
             FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -618,16 +698,17 @@ private fun dateLabel(due: String): String = runCatching {
             }
             if (due.isNotBlank()) TextButton(onClick = { due = "" }) { Text("Remove date", color = Accent) }
             if (task != null) {
-                val index = allTasks.indexOfFirst { it.id == task.id }
+                val peers = allTasks.filter { it.list == task.list }
+                val index = peers.indexOfFirst { it.id == task.id }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("List order", color = Muted, fontSize = 12.sp, modifier = Modifier.weight(1f))
                     IconButton(onClick = { onMove(task, -1) }, enabled = index > 0, modifier = Modifier.semantics { contentDescription = "Move task up" }) { Mark("up", color = if (index > 0) Ink else Line) }
-                    IconButton(onClick = { onMove(task, 1) }, enabled = index >= 0 && index < allTasks.lastIndex, modifier = Modifier.semantics { contentDescription = "Move task down" }) { Mark("down", color = if (index >= 0 && index < allTasks.lastIndex) Ink else Line) }
+                    IconButton(onClick = { onMove(task, 1) }, enabled = index >= 0 && index < peers.lastIndex, modifier = Modifier.semantics { contentDescription = "Move task down" }) { Mark("down", color = if (index >= 0 && index < peers.lastIndex) Ink else Line) }
                     IconButton(onClick = { deleteOpen = true }, modifier = Modifier.semantics { contentDescription = "Delete task" }) { Mark("trash", color = Accent) }
                 }
             }
-            Button(onClick = { onSave((task ?: Task(id = draftId, title = title)).copy(title = title.trim(), note = note.trim(), focus = focus, due = due)) }, enabled = title.isNotBlank(),
-                modifier = Modifier.fillMaxWidth().heightIn(min = 54.dp).testTag("save-task"), shape = RoundedCornerShape(18.dp)) { Text(if (task == null) "Add to my day" else "Save changes") }
+            Button(onClick = { onSave((task ?: Task(id = draftId, title = title)).copy(title = title.trim(), note = note.trim(), focus = focus, due = due, list = taskList)) }, enabled = title.isNotBlank(),
+                modifier = Modifier.fillMaxWidth().heightIn(min = 54.dp).testTag("save-task"), shape = RoundedCornerShape(18.dp)) { Text(if (task != null) "Save changes" else if (taskList == TaskList.DAY) "Add to my day" else "Add to this week") }
         }
     }
     if (deleteOpen && task != null) AlertDialog(onDismissRequest = { deleteOpen = false }, title = { Text("Let this one go?", fontFamily = Editorial) },

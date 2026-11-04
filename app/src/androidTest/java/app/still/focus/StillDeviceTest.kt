@@ -45,22 +45,22 @@ class StillDeviceTest {
     @Test fun createEditCompleteDeleteAndUndo() {
         ui.onNodeWithTag("add-task").performClick()
         ui.onNodeWithTag("task-title").performTextInput("Buy fresh flowers")
-        ui.onNodeWithTag("task-note").performTextInput("Keep this note private")
-        ui.onNodeWithText("Keep in focus").performClick()
-        ui.onNodeWithTag("save-task").performClick()
+        ui.onNodeWithTag("task-note").performScrollTo().performTextInput("Keep this note private")
+        ui.onNodeWithText("Keep in focus").performScrollTo().performClick()
+        ui.onNodeWithTag("save-task").performScrollTo().performClick()
         editorClosed()
         ui.waitUntil(10000) { repo.data.value?.tasks?.size == 1 }
         ui.onNodeWithTag("task-list").performScrollToNode(hasText("Buy fresh flowers"))
         ui.onNodeWithText("Buy fresh flowers").assertIsDisplayed().performClick()
         ui.onNodeWithTag("task-title").performTextReplacement("Pick up fresh flowers")
-        ui.onNodeWithTag("save-task").performClick()
+        ui.onNodeWithTag("save-task").performScrollTo().performClick()
         editorClosed()
         ui.waitUntil(10000) { repo.data.value?.tasks?.firstOrNull()?.title == "Pick up fresh flowers" }
         ui.onNodeWithTag("task-list").performScrollToNode(hasText("Pick up fresh flowers"))
         ui.onNodeWithContentDescription("Complete Pick up fresh flowers").performClick()
         ui.waitUntil(10000) { repo.data.value?.tasks?.firstOrNull()?.done == true }
         ui.onNodeWithText("Pick up fresh flowers").performClick()
-        ui.onNodeWithContentDescription("Delete task").performClick()
+        ui.onNodeWithContentDescription("Delete task").performScrollTo().performClick()
         ui.onNodeWithText("Remove task").performClick()
         ui.waitUntil(10000) { repo.data.value?.tasks?.isEmpty() == true }
         ui.waitUntil(10000) { ui.onAllNodesWithText("Undo").fetchSemanticsNodes().isNotEmpty() }
@@ -123,7 +123,7 @@ class StillDeviceTest {
         ui.onNodeWithTag("task-title").performTextReplacement("Words before rotation")
         ui.activityRule.scenario.recreate()
         ui.onNodeWithTag("task-title").assertTextContains("Words before rotation")
-        ui.onNodeWithTag("save-task").performClick()
+        ui.onNodeWithTag("save-task").performScrollTo().performClick()
         editorClosed()
         ui.waitUntil(10000) { repo.data.value?.tasks?.firstOrNull()?.title=="Words before rotation" }
         assertEquals(1,repo.data.value!!.tasks.size)

@@ -153,14 +153,14 @@ class CheckInCardView(
 
     fun update(data: AppData) {
         val today = LocalDate.now()
-        val pending = focusTasks(data.tasks, today)
+        val pending = checkInTasks(data, today)
         val top = pending.take(3)
         if (top == lastTasks && pending.size == lastRemaining && today == lastDate) return
         lastTasks = top
         lastRemaining = pending.size
         lastDate = today
         content.removeAllViews()
-        content.addView(text(if (pending.isEmpty()) "STILL  /  ALL CLEAR" else "STILL  /  ${pending.size} LEFT", 11f, grey, true).apply {
+        content.addView(text(if (pending.isEmpty()) "TODAY  /  ALL CLEAR" else "TODAY  /  ${pending.size} LEFT", 11f, grey, true).apply {
             letterSpacing = .08f
             ViewCompat.setAccessibilityHeading(this, true)
         }, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply { bottomMargin = dp(8) })

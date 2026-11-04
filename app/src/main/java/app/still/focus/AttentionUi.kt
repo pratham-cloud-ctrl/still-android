@@ -65,10 +65,11 @@ private val FocusError = Color(0xFFFFFFFF)
 private val FocusShape = RoundedCornerShape(22.dp)
 
 @Composable
-internal fun AttentionToday(data: AppData, busy: Boolean, onEdit: (Task) -> Unit, onCheck: (Task) -> Unit,
+internal fun AttentionToday(data: AppData, busy: Boolean, selectedList: TaskList, onSelectList: (TaskList) -> Unit, onEdit: (Task) -> Unit, onCheck: (Task) -> Unit,
     onApply: () -> Unit, onStudio: () -> Unit, onCheckIn: () -> Unit) {
-    var filter by rememberSaveable { mutableStateOf(TaskFilter.ALL) }
-    val filtered = visibleTasks(data.tasks, filter)
+    var filter by rememberSaveable(selectedList) { mutableStateOf(TaskFilter.ALL) }
+    val listTasks = tasksForList(data, selectedList)
+    val filtered = visibleTasks(listTasks, filter)
     val ordered = focusTasks(filtered) + filtered.filter { it.done }
     val haptic = LocalHapticFeedback.current
     val appContext = LocalContext.current.applicationContext
@@ -80,10 +81,13 @@ internal fun AttentionToday(data: AppData, busy: Boolean, onEdit: (Task) -> Unit
         item {
             Text("LESS SCROLLING. MORE DOING.", color = FocusAccent, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
             Spacer(Modifier.height(12.dp))
-            Text(when { data.tasks.any { !it.done } -> "YOUR LIST.\nRIGHT HERE."; data.tasks.isNotEmpty() -> "ALL DONE.\nMAKE ROOM."; else -> "MAKE SPACE\nFOR ACTION." },
+            Text(when { listTasks.any { !it.done } -> if (selectedList == TaskList.DAY) "YOUR DAY.\nRIGHT HERE." else "YOUR WEEK.\nIN SIGHT."; listTasks.isNotEmpty() -> "ALL DONE.\nMAKE ROOM."; else -> "MAKE SPACE\nFOR ACTION." },
                 color = FocusWhite, fontSize = 35.sp, lineHeight = 37.sp, fontWeight = FontWeight.ExtraBold)
             Spacer(Modifier.height(10.dp))
-            Text("${data.tasks.count { !it.done }} left · ${data.tasks.count { it.done }} complete", color = FocusGrey, fontSize = 13.sp)
+            Text("${listTasks.count { !it.done }} left · ${listTasks.count { it.done }} complete", color = FocusGrey, fontSize = 13.sp)
+        }
+        item {
+            TaskListChoices(selectedList, onSelectList, dark = true, tagPrefix = "plan")
         }
         item {
             Surface(onClick = onCheckIn, color = FocusPanel, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth().testTag("open-check-in")) {
@@ -94,7 +98,7 @@ internal fun AttentionToday(data: AppData, busy: Boolean, onEdit: (Task) -> Unit
                         Text("Unlock check-in", color = FocusWhite, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                         Text(if (checkStatus.running && options.snoozedUntil > System.currentTimeMillis()) "Snoozed · tap to manage"
                             else if (checkStatus.running) "Active · ${if (options.intervalMinutes == 0) "every unlock" else "${options.intervalMinutes}-minute cooldown"}"
-                            else "Meet your list when you unlock", color = FocusGrey, fontSize = 11.sp)
+                            else "Meet your Today list when you unlock", color = FocusGrey, fontSize = 11.sp)
                     }
                     Text("→", color = FocusAccent, fontSize = 22.sp)
                 }
@@ -131,7 +135,7 @@ internal fun AttentionToday(data: AppData, busy: Boolean, onEdit: (Task) -> Unit
             Column(Modifier.fillMaxWidth().clip(FocusShape).background(FocusPanel).padding(18.dp)) {
                 Text("TAKE THE LIST WITH YOU.", color = FocusAccent, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
                 Spacer(Modifier.height(8.dp))
-                Text("Put your priorities on your wallpaper. Choose the bold Focus layout in Studio.", color = FocusGrey, fontSize = 13.sp, lineHeight = 19.sp)
+                Text("Show Today, This week, or both. Choose your wallpaper layout in Studio.", color = FocusGrey, fontSize = 13.sp, lineHeight = 19.sp)
                 Spacer(Modifier.height(12.dp))
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Button(onClick = onApply, enabled = !busy, colors = ButtonDefaults.buttonColors(containerColor = FocusAccent, contentColor = FocusBlack)) { Text("Set wallpaper") }
@@ -214,7 +218,7 @@ internal fun UnlockFocusScreen(data: AppData, onComplete: (String) -> Unit, onBo
             Spacer(Modifier.height(12.dp))
             Text("BEFORE\nYOU SCROLL.", color = FocusWhite, fontSize = 38.sp, lineHeight = 40.sp, fontWeight = FontWeight.ExtraBold)
             Spacer(Modifier.height(12.dp))
-            Text("A compact panel in the bottom 40% of your screen. Scroll your priorities, check one off, or continue to your phone.", color = FocusGrey, fontSize = 14.sp, lineHeight = 21.sp)
+            Text("Your Today list in the bottom 40% of your screen. Scroll your priorities, check one off, or continue to your phone. Weekly tasks stay in This week.", color = FocusGrey, fontSize = 14.sp, lineHeight = 21.sp)
         }
         item {
             Column(Modifier.fillMaxWidth().clip(FocusShape).background(FocusPanel).padding(18.dp)) {
@@ -292,7 +296,7 @@ internal fun UnlockFocusScreen(data: AppData, onComplete: (String) -> Unit, onBo
     if (preview) {
         val sample = remember { sampleTasks() }
         var demoDone by remember { mutableStateOf(emptySet<String>()) }
-        val isSample = remember { data.tasks.none { !it.done } }
+        val isSample = remember { tasksForList(data, TaskList.DAY).none { !it.done } }
         val previewData = if (isSample) data.copy(tasks = sample.map { it.copy(done = it.id in demoDone) }) else data
         val configuration = LocalConfiguration.current
         val density = LocalDensity.current

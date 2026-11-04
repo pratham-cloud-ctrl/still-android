@@ -102,7 +102,7 @@ class CheckInService : Service() {
                 } }
                 scope.launch { repository.data.collectLatest { data ->
                     if (data != null && card != null) {
-                        if (!safeToShow() || focusTasks(data.tasks).isEmpty()) hideOverlay() else card?.update(data)
+                        if (!safeToShow() || checkInTasks(data).isEmpty()) hideOverlay() else card?.update(data)
                     }
                 } }
             }
@@ -185,7 +185,7 @@ class CheckInService : Service() {
         if (!CheckInPolicy.shouldShow(controller.options.value, System.currentTimeMillis(), controller.lastShownMillis,
                 keyguard.isKeyguardLocked || keyguard.isDeviceLocked,
                 getSystemService(PowerManager::class.java).isInteractive,
-                audio.mode != AudioManager.MODE_NORMAL, controller.mainForeground, focusTasks(data.tasks).isNotEmpty())) return
+                audio.mode != AudioManager.MODE_NORMAL, controller.mainForeground, checkInTasks(data).isNotEmpty())) return
         val view = CheckInCardView(this,
             onComplete = { id -> repository.change { current -> current.copy(tasks = current.tasks.map { if (it.id == id) it.copy(done = true) else it }) } },
             onContinue = ::hideOverlay, onSnooze = { controller.snooze() }, onDisable = { controller.stop() })

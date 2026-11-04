@@ -12,7 +12,10 @@ data class Task(
     val done: Boolean = false,
     val focus: Boolean = false,
     val due: String = "",
+    val list: TaskList = TaskList.DAY,
 )
+
+enum class TaskList(val label: String) { DAY("Today"), WEEK("This week") }
 
 enum class Palette(val label: String, val background: Long, val ink: Long, val accent: Long, val shape: Long) {
     // Keep the stored enum names so existing lists and portable backups remain readable.
@@ -26,12 +29,16 @@ enum class Palette(val label: String, val background: Long, val ink: Long, val a
 }
 enum class Artwork(val label: String) { HORIZON("Horizon"), PAPER("Paper"), ORBIT("Orbit") }
 enum class WallpaperStyle(val label: String) { EDITORIAL("Editorial"), FOCUS("Bold focus") }
+
+enum class WallpaperLayout(val label: String) {
+    SINGLE("Single list"), DAY_WEEK("Today + week"), SWIPE("Swipe pages")
+}
 enum class Destination(val label: String, val flags: Int) {
     HOME("Home screen", android.app.WallpaperManager.FLAG_SYSTEM),
     LOCK("Lock screen", android.app.WallpaperManager.FLAG_LOCK),
     BOTH("Both screens", android.app.WallpaperManager.FLAG_SYSTEM or android.app.WallpaperManager.FLAG_LOCK)
 }
-enum class TaskFilter(val label: String) { ALL("All tasks"), TODAY("Today"), FOCUS("Focus") }
+enum class TaskFilter(val label: String) { ALL("All tasks"), TODAY("Due today"), FOCUS("Focus") }
 
 data class Design(
     val palette: Palette = Palette.OAT,
@@ -46,6 +53,8 @@ data class Design(
     val focusOnly: Boolean = false,
     val photo: String = "",
     val wallpaperStyle: WallpaperStyle = WallpaperStyle.EDITORIAL,
+    val wallpaperLayout: WallpaperLayout = WallpaperLayout.SINGLE,
+    val wallpaperList: TaskList = TaskList.DAY,
 )
 data class AppData(
     val tasks: List<Task> = emptyList(),
@@ -66,7 +75,12 @@ fun visibleTasks(tasks: List<Task>, filter: TaskFilter, today: LocalDate = Local
         TaskFilter.FOCUS -> it.focus
     } }.sortedBy { it.done }
 
-fun wallpaperTasks(data: AppData): List<Task> = data.tasks
+/** Membership is explicit; due dates never move work between the daily and weekly lists. */
+fun tasksForList(tasks: List<Task>, list: TaskList): List<Task> = tasks.filter { it.list == list }
+
+fun tasksForList(data: AppData, list: TaskList): List<Task> = tasksForList(data.tasks, list)
+
+fun wallpaperTasks(data: AppData, list: TaskList = data.design.wallpaperList): List<Task> = tasksForList(data, list)
     .filter { (!it.done || data.design.showCompleted) && (!data.design.focusOnly || it.focus) }
     .sortedWith(compareBy<Task> { it.done }.thenByDescending { it.focus })
 
@@ -95,12 +109,13 @@ object DataCodec {
         val root = JSONObject().put("format", "still").put("version", 1)
             .put("tasks", JSONArray().apply { data.tasks.forEach { t -> put(JSONObject()
                 .put("id", t.id).put("title", t.title).put("note", t.note).put("done", t.done)
-                .put("focus", t.focus).put("due", t.due)) } })
+                .put("focus", t.focus).put("due", t.due).put("list", t.list.name)) } })
             .put("design", JSONObject().put("palette", d.palette.name).put("artwork", d.artwork.name)
                 .put("heading", d.heading).put("placement", d.placement.toDouble()).put("textScale", d.textScale.toDouble())
                 .put("serif", d.serif).put("showDate", d.showDate).put("showProgress", d.showProgress)
                 .put("showCompleted", d.showCompleted).put("focusOnly", d.focusOnly).put("photo", if (backup) "" else d.photo)
-                .put("wallpaperStyle", d.wallpaperStyle.name))
+                .put("wallpaperStyle", d.wallpaperStyle.name)
+                .put("wallpaperLayout", d.wallpaperLayout.name).put("wallpaperList", d.wallpaperList.name))
             .put("autoSync", data.autoSync).put("destination", data.destination.name).put("onboarded", data.onboarded)
         if (!backup) root.put("systemWallpaperId", data.systemWallpaperId).put("lockWallpaperId", data.lockWallpaperId)
             .put("lastApplied", data.lastApplied).put("appliedSignature", data.appliedSignature)
@@ -124,7 +139,8 @@ object DataCodec {
             require(id.length in 1..80 && ids.add(id)) { "The backup contains invalid or duplicate task IDs." }
             val due = t.optString("due")
             require(due.isBlank() || runCatching { LocalDate.parse(due); true }.getOrDefault(false)) { "A task has an invalid date." }
-            Task(id, title, note, t.optBoolean("done"), t.optBoolean("focus"), due)
+            val list = runCatching { TaskList.valueOf(t.optString("list")) }.getOrDefault(TaskList.DAY)
+            Task(id, title, note, t.optBoolean("done"), t.optBoolean("focus"), due, list)
         }
         val d = r.getJSONObject("design")
         val defaults = Design()
@@ -141,6 +157,8 @@ object DataCodec {
             focusOnly = d.optBoolean("focusOnly"),
             photo = if (backup) "" else d.optString("photo").takeIf { it.matches(Regex("photo-[a-f0-9-]+\\.jpg")) }.orEmpty(),
             wallpaperStyle = runCatching { WallpaperStyle.valueOf(d.optString("wallpaperStyle")) }.getOrDefault(WallpaperStyle.EDITORIAL),
+            wallpaperLayout = runCatching { WallpaperLayout.valueOf(d.optString("wallpaperLayout")) }.getOrDefault(WallpaperLayout.SINGLE),
+            wallpaperList = runCatching { TaskList.valueOf(d.optString("wallpaperList")) }.getOrDefault(TaskList.DAY),
         )
         return AppData(tasks, design, r.optBoolean("autoSync", true),
             runCatching { Destination.valueOf(r.optString("destination")) }.getOrDefault(Destination.LOCK),

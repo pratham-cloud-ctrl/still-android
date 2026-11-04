@@ -1,0 +1,4 @@
+<resources>
+    <string name="day_week_wallpaper_name">Still · Today &amp; This week</string>
+    <string name="day_week_wallpaper_description">Swipe between Today and This week on supported Home screens. Both lists appear together when wallpaper scrolling is unavailable.</string>
+</resources>

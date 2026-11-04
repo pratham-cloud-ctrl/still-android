@@ -81,6 +81,10 @@ class StillRepository(private val app: Context) {
             delay(650)
             try { mutex.withLock {
                 val current = data.value ?: return@withLock
+                // The live engine follows committed data itself. Static auto-sync must never replace it.
+                if (current.destination.flags and WallpaperManager.FLAG_SYSTEM != 0 &&
+                    runCatching { WallpaperManager.getInstance(app).wallpaperInfo?.component ==
+                        android.content.ComponentName(app, StillWallpaperService::class.java) }.getOrDefault(false)) return@withLock
                 if (!current.autoSync || current.lastApplied == 0L || signature(current) == current.appliedSignature) return@withLock
                 if (!ownsWallpaper(current)) {
                     write(current.copy(autoSync = false))
@@ -166,10 +170,7 @@ class StillRepository(private val app: Context) {
     }
 
     fun move(task: Task, direction: Int) = change { current ->
-        val list = current.tasks.toMutableList(); val index = list.indexOfFirst { it.id == task.id }
-        val target = index + direction
-        if (index >= 0 && target in list.indices) { java.util.Collections.swap(list, index, target) }
-        current.copy(tasks = list)
+        current.copy(tasks = reorderTaskWithinList(current.tasks, task.id, direction))
     }
 
     fun exportImage(uri: Uri) = ioAction("Wallpaper saved as PNG", "Couldn't save the image. Choose another location.") {
