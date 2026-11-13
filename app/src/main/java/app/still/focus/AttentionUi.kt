@@ -19,6 +19,8 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
@@ -37,6 +39,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -66,11 +69,17 @@ private val FocusShape = RoundedCornerShape(22.dp)
 
 @Composable
 internal fun AttentionToday(data: AppData, busy: Boolean, selectedList: TaskList, onSelectList: (TaskList) -> Unit, onEdit: (Task) -> Unit, onCheck: (Task) -> Unit,
+    onQuickAdd: (String, String, (Boolean) -> Unit) -> Unit, onMovePlan: (Task) -> Unit,
     onApply: () -> Unit, onStudio: () -> Unit, onCheckIn: () -> Unit) {
     var filter by rememberSaveable(selectedList) { mutableStateOf(TaskFilter.ALL) }
     val listTasks = tasksForList(data, selectedList)
-    val filtered = visibleTasks(listTasks, filter)
-    val ordered = focusTasks(filtered) + filtered.filter { it.done }
+    var query by rememberSaveable(selectedList) { mutableStateOf("") }
+    var searching by rememberSaveable { mutableStateOf(false) }
+    var completedOpen by rememberSaveable(selectedList) { mutableStateOf<Boolean?>(null) }
+    val filtered = matchingTasks(visibleTasks(listTasks, filter), query)
+    val pending = focusTasks(filtered)
+    val completed = filtered.filter { it.done }
+    val showCompleted = query.isNotBlank() || (completedOpen ?: pending.isEmpty())
     val haptic = LocalHapticFeedback.current
     val appContext = LocalContext.current.applicationContext
     val controller = remember(appContext) { CheckInController.get(appContext) }
@@ -79,28 +88,45 @@ internal fun AttentionToday(data: AppData, busy: Boolean, selectedList: TaskList
     LazyColumn(Modifier.fillMaxSize().background(FocusBlack).testTag("task-list"),
         contentPadding = PaddingValues(24.dp, 12.dp, 24.dp, 110.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         item {
-            Text("LESS SCROLLING. MORE DOING.", color = FocusAccent, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
-            Spacer(Modifier.height(12.dp))
-            Text(when { listTasks.any { !it.done } -> if (selectedList == TaskList.DAY) "YOUR DAY.\nRIGHT HERE." else "YOUR WEEK.\nIN SIGHT."; listTasks.isNotEmpty() -> "ALL DONE.\nMAKE ROOM."; else -> "MAKE SPACE\nFOR ACTION." },
-                color = FocusWhite, fontSize = 35.sp, lineHeight = 37.sp, fontWeight = FontWeight.ExtraBold)
-            Spacer(Modifier.height(10.dp))
-            Text("${listTasks.count { !it.done }} left · ${listTasks.count { it.done }} complete", color = FocusGrey, fontSize = 13.sp)
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(if (selectedList == TaskList.DAY) "Make today count." else "Make room for the week.",
+                        color = FocusWhite, fontSize = 28.sp, lineHeight = 32.sp, fontWeight = FontWeight.Bold)
+                    Spacer(Modifier.height(6.dp))
+                    Text("${listTasks.count { !it.done }} left · ${listTasks.count { it.done }} complete", color = FocusGrey, fontSize = 12.sp)
+                }
+                TextButton(onClick = { searching = !searching; if (!searching) query = "" },
+                    colors = ButtonDefaults.textButtonColors(contentColor = FocusWhite), modifier = Modifier.testTag("toggle-search")) {
+                    Text(if (searching) "Close" else "Search")
+                }
+            }
+            if (listTasks.isNotEmpty()) {
+                Spacer(Modifier.height(14.dp))
+                LinearProgressIndicator(progress = { listTasks.count { it.done }.toFloat() / listTasks.size },
+                    modifier = Modifier.fillMaxWidth().height(3.dp).semantics { contentDescription = "${selectedList.label} progress" },
+                    color = FocusWhite, trackColor = FocusPanel)
+            }
         }
         item {
             TaskListChoices(selectedList, onSelectList, dark = true, tagPrefix = "plan")
         }
+        if (searching) item {
+            OutlinedTextField(query, onValueChange = { query = it.take(160) }, label = { Text("Search titles and private notes") },
+                singleLine = true, modifier = Modifier.fillMaxWidth().testTag("task-search"),
+                colors = darkFieldColors(), shape = RoundedCornerShape(16.dp))
+            Text("Search stays in ${selectedList.label}. Notes remain private.", color = FocusGrey, fontSize = 11.sp,
+                modifier = Modifier.padding(top = 6.dp))
+        }
+        item(key = "capture-${selectedList.name}") { QuickTaskCapture(selectedList, busy, onQuickAdd) }
         item {
             Surface(onClick = onCheckIn, color = FocusPanel, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth().testTag("open-check-in")) {
-                Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.size(7.dp).background(if (checkStatus.running) FocusAccent else FocusGrey, CircleShape))
                     Spacer(Modifier.width(10.dp))
-                    Column(Modifier.weight(1f)) {
-                        Text("Unlock check-in", color = FocusWhite, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-                        Text(if (checkStatus.running && options.snoozedUntil > System.currentTimeMillis()) "Snoozed · tap to manage"
-                            else if (checkStatus.running) "Active · ${if (options.intervalMinutes == 0) "every unlock" else "${options.intervalMinutes}-minute cooldown"}"
-                            else "Meet your Today list when you unlock", color = FocusGrey, fontSize = 11.sp)
-                    }
-                    Text("→", color = FocusAccent, fontSize = 22.sp)
+                    Text("Unlock check-in", color = FocusWhite, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                    Text(if (checkStatus.running && options.snoozedUntil > System.currentTimeMillis()) "Snoozed"
+                        else if (checkStatus.running) "Active" else "Set up", color = FocusGrey, fontSize = 11.sp)
+                    Spacer(Modifier.width(8.dp)); Text("→", color = FocusAccent, fontSize = 18.sp)
                 }
             }
         }
@@ -114,22 +140,33 @@ internal fun AttentionToday(data: AppData, busy: Boolean, selectedList: TaskList
                 }
             }
         }
-        if (ordered.isEmpty()) item {
+        if (filtered.isEmpty()) item {
             Column(Modifier.fillMaxWidth().clip(FocusShape).background(FocusPanel).padding(24.dp)) {
-                Text(when (filter) { TaskFilter.FOCUS -> "PICK WHAT MATTERS."; TaskFilter.TODAY -> "NOTHING DUE TODAY."; TaskFilter.ALL -> "START WITH ONE THING." }, color = FocusWhite,
+                Text(if (query.isNotBlank()) "NO MATCHES." else when (filter) { TaskFilter.FOCUS -> "PICK WHAT MATTERS."; TaskFilter.TODAY -> "NOTHING DUE TODAY."; TaskFilter.ALL -> "START WITH ONE THING." }, color = FocusWhite,
                     fontSize = 25.sp, lineHeight = 29.sp, fontWeight = FontWeight.Bold)
                 Spacer(Modifier.height(12.dp))
-                Text(when (filter) { TaskFilter.ALL -> "Add a task with + below. Your priorities will take this space.";
+                Text(if (query.isNotBlank()) "Try another word or check your other list." else when (filter) { TaskFilter.ALL -> "Capture a task above, or use + for notes and more options.";
                     TaskFilter.TODAY -> "Tasks due today or earlier will appear here.";
                     TaskFilter.FOCUS -> "Star a task in the editor to put it first." }, color = FocusGrey, fontSize = 13.sp, lineHeight = 20.sp)
             }
         }
-        items(ordered, key = { it.id }) { task ->
-            val isPrimary = ordered.firstOrNull()?.id == task.id && !task.done
-            AttentionTask(task, isPrimary, Modifier.animateItem(), onEdit = { onEdit(task) }, onCheck = {
+        items(pending, key = { it.id }) { task ->
+            val isPrimary = pending.firstOrNull()?.id == task.id
+            AttentionTask(task, isPrimary, Modifier.animateItem(), onEdit = { onEdit(task) }, onMovePlan = { onMovePlan(task) }, onCheck = {
                 haptic.performHapticFeedback(if (task.done) HapticFeedbackType.ToggleOff else HapticFeedbackType.ToggleOn)
                 onCheck(task)
             })
+        }
+        if (completed.isNotEmpty()) {
+            item {
+                TextButton(onClick = { completedOpen = !showCompleted }, enabled = query.isBlank(), modifier = Modifier.testTag("completed-section"),
+                    colors = ButtonDefaults.textButtonColors(contentColor = FocusGrey)) {
+                    Text("Completed · ${completed.size}${if (showCompleted) "  −" else "  +"}")
+                }
+            }
+            if (showCompleted) items(completed, key = { it.id }) { task ->
+                AttentionTask(task, false, Modifier.animateItem(), onEdit = { onEdit(task) }, onMovePlan = { onMovePlan(task) }, onCheck = { onCheck(task) })
+            }
         }
         item {
             Column(Modifier.fillMaxWidth().clip(FocusShape).background(FocusPanel).padding(18.dp)) {
@@ -146,12 +183,65 @@ internal fun AttentionToday(data: AppData, busy: Boolean, selectedList: TaskList
     }
 }
 
-@Composable private fun AttentionTask(task: Task, primary: Boolean, modifier: Modifier, onEdit: () -> Unit, onCheck: () -> Unit) {
+@Composable private fun darkFieldColors() = OutlinedTextFieldDefaults.colors(
+    focusedTextColor = FocusWhite, unfocusedTextColor = FocusWhite, cursorColor = FocusWhite,
+    focusedBorderColor = FocusWhite, unfocusedBorderColor = FocusGrey.copy(alpha = .45f),
+    focusedLabelColor = FocusWhite, unfocusedLabelColor = FocusGrey,
+    focusedContainerColor = FocusBlack, unfocusedContainerColor = FocusBlack,
+    focusedPlaceholderColor = FocusGrey, unfocusedPlaceholderColor = FocusGrey)
+
+@Composable private fun QuickTaskCapture(list: TaskList, busy: Boolean,
+    onAdd: (String, String, (Boolean) -> Unit) -> Unit) {
+    var text by rememberSaveable(list) { mutableStateOf("") }
+    var date by rememberSaveable(list) { mutableStateOf("") }
+    var saving by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf(false) }
+    val submit = {
+        if (text.isNotBlank() && !saving && !busy) {
+            saving = true; error = false
+            onAdd(text.trim(), date) { success ->
+                saving = false
+                if (success) { text = ""; date = "" } else error = true
+            }
+        }
+    }
+    Column {
+        OutlinedTextField(text, onValueChange = { if (!saving) { text = it.replace('\n', ' ').take(160); error = false } },
+            modifier = Modifier.fillMaxWidth().testTag("quick-task"), singleLine = true,
+            placeholder = { Text(if (list == TaskList.DAY) "Add a task for today…" else "Capture something for the week…", fontSize = 13.sp) },
+            colors = darkFieldColors(), shape = RoundedCornerShape(16.dp),
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done), keyboardActions = KeyboardActions(onDone = { submit() }),
+            trailingIcon = {
+                TextButton(onClick = submit, enabled = text.isNotBlank() && !saving && !busy,
+                    modifier = Modifier.testTag("quick-add"), colors = ButtonDefaults.textButtonColors(
+                        contentColor = FocusWhite, disabledContentColor = FocusGrey.copy(alpha = .5f))) {
+                    Text(if (saving) "Saving…" else "Add")
+                }
+            })
+        if (text.isNotBlank()) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf("No date" to "", "Today" to LocalDate.now().toString(), "Tomorrow" to LocalDate.now().plusDays(1).toString()).forEach { (label, value) ->
+                    FilterChip(selected = date == value, onClick = { if (!saving) date = value }, label = { Text(label, fontSize = 11.sp) },
+                        modifier = Modifier.testTag("quick-date-${label.lowercase().replace(' ', '-')}"),
+                        colors = FilterChipDefaults.filterChipColors(containerColor = FocusBlack, labelColor = FocusGrey,
+                            selectedContainerColor = FocusWhite, selectedLabelColor = FocusBlack))
+                }
+            }
+        }
+        if (error) Text("Couldn't save. Your words are still here—tap Add to retry.", color = FocusWhite, fontSize = 11.sp)
+    }
+}
+
+@Composable private fun AttentionTask(task: Task, primary: Boolean, modifier: Modifier, onEdit: () -> Unit, onCheck: () -> Unit, onMovePlan: () -> Unit) {
     Column(modifier.fillMaxWidth().clip(FocusShape).background(FocusPanel).animateContentSize().padding(16.dp)) {
         val foreground = if (task.done) FocusGrey else FocusWhite
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(if (primary) "NOW" else if (task.done) "DONE" else if (task.focus) "FOCUS" else "NEXT", color = foreground,
                 fontSize = 10.sp, letterSpacing = 1.8.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+            TextButton(onClick = onMovePlan, modifier = Modifier.testTag("move-plan-${task.id}"),
+                colors = ButtonDefaults.textButtonColors(contentColor = foreground)) {
+                Text(if (task.list == TaskList.WEEK) "Do today" else "To week", fontSize = 11.sp)
+            }
             IconButton(onClick = onEdit, modifier = Modifier.semantics { contentDescription = "Edit ${task.title}" }) {
                 Mark(if (task.focus) "star" else "dots", modifier = Modifier.size(21.dp), color = foreground)
             }

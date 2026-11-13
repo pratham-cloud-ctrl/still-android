@@ -193,6 +193,14 @@ fun StillApp(model: StillModel = viewModel(), requestAction: String = "", onActi
                         AnimatedContent(targetState = tab, transitionSpec = { fadeIn(tween(170)) togetherWith fadeOut(tween(100)) }, label = "screen") { screen ->
                             when (screen) {
                                 0 -> AttentionToday(value, selectedList = selectedTaskList, onSelectList = { selectedTaskList = it }, onEdit = { editingId = it.id; editorOpen = true },
+                                    onQuickAdd = { title, due, finished ->
+                                        repo.saveTask(Task(title = title, due = due, list = selectedTaskList),
+                                            onFailed = { finished(false) }, onSaved = { finished(true) })
+                                    },
+                                    onMovePlan = { task ->
+                                        val destination = if (task.list == TaskList.DAY) TaskList.WEEK else TaskList.DAY
+                                        repo.change { moveTaskToPlan(it, task.id, destination) }
+                                    },
                                     onCheck = { t -> repo.change { s -> s.copy(tasks = s.tasks.map { if (it.id == t.id) it.copy(done = !it.done) else it }) } },
                                     onStudio = { tab = 1 }, onApply = openWallpaper, onCheckIn = { tab = 2 }, busy = busy)
                                 1 -> Studio(value, onDesign = { transform -> repo.change { it.copy(design = transform(it.design)) } }, onApply = openWallpaper,

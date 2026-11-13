@@ -65,13 +65,16 @@ class StillRepository(private val app: Context) {
         feedback.trySend(Feedback(message))
     }
 
-    fun change(onSuccess: (() -> Unit)? = null, transform: (AppData) -> AppData) { scope.launch {
+    fun change(onSuccess: (() -> Unit)? = null, onFailure: (() -> Unit)? = null, transform: (AppData) -> AppData) { scope.launch {
         try {
             mutex.withLock { val current = data.value ?: error("List unavailable"); write(transform(current)) }
             refresh()
             if (onSuccess != null) withContext(Dispatchers.Main) { onSuccess() }
         }
-        catch (e: Exception) { failure(e, "Couldn't save that change. Please try again.") }
+        catch (e: Exception) {
+            failure(e, "Couldn't save that change. Please try again.")
+            if (onFailure != null) withContext(Dispatchers.Main) { onFailure() }
+        }
     } }
 
     fun start(samples: Boolean) = change { it.copy(onboarded = true, tasks = if (samples) sampleTasks() else emptyList()) }
@@ -150,7 +153,7 @@ class StillRepository(private val app: Context) {
         finally { busy.value = false }
     } }
 
-    fun saveTask(task: Task, onSaved: () -> Unit = {}) = change(onSuccess = onSaved) { current ->
+    fun saveTask(task: Task, onFailed: () -> Unit = {}, onSaved: () -> Unit = {}) = change(onSuccess = onSaved, onFailure = onFailed) { current ->
         require(task.title.trim().isNotEmpty() && task.title.trim().length <= 160) { "Add a title of up to 160 characters." }
         val existing = current.tasks.any { it.id == task.id }
         require(existing || current.tasks.size < DataCodec.MAX_TASKS) { "Your list is full. Remove a few tasks or save a backup." }
