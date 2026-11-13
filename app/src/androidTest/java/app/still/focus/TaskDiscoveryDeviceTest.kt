@@ -3,6 +3,8 @@ package app.still.focus
 import android.os.Build
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.text.AnnotatedString
 import androidx.test.core.app.ApplicationProvider
 import org.junit.Assert.*
 import org.junit.Assume.assumeTrue
@@ -44,7 +46,7 @@ class TaskDiscoveryDeviceTest {
         val task = repo.data.value!!.tasks.single()
         assertEquals(TaskList.WEEK, task.list)
         assertEquals(LocalDate.now().plusDays(1).toString(), task.due)
-        ui.onNodeWithTag("quick-task").assertTextEquals("")
+        ui.onNodeWithTag("quick-task").assert(SemanticsMatcher.expectValue(SemanticsProperties.EditableText, AnnotatedString("")))
         ui.onNodeWithTag("task-list").performScrollToNode(hasTestTag("move-plan-${task.id}"))
         ui.onNodeWithTag("move-plan-${task.id}").performClick()
         ui.waitUntil(10000) { repo.data.value?.tasks?.single()?.list == TaskList.DAY }
