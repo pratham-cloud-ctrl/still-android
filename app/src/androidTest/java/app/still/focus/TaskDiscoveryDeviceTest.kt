@@ -30,8 +30,13 @@ class TaskDiscoveryDeviceTest {
     @Before fun prepare() {
         ui.waitUntil(15000) { repo.data.value != null }
         ui.runOnIdle { CheckInController.get(app).stop() }
-        repo.change { AppData(onboarded = true, autoSync = false) }
-        ui.waitUntil(10000) { repo.data.value?.let { it.onboarded && it.tasks.isEmpty() && !it.autoSync } == true }
+        val reset = java.util.concurrent.atomic.AtomicBoolean(false)
+        repo.change(onSuccess = { reset.set(true) }) { AppData(onboarded = true, autoSync = false) }
+        ui.waitUntil(10000) { reset.get() }
+        ui.onNodeWithTag("tab-0").performClick()
+        ui.onNodeWithTag("task-list").performScrollToNode(hasTestTag("plan-day"))
+        ui.onNodeWithTag("plan-day").performClick()
+        ui.onNodeWithText("All tasks").performClick()
     }
 
     @Test fun quickCaptureDateAndMoveKeepTheCorrectPlanAndCompletion() {
@@ -61,8 +66,10 @@ class TaskDiscoveryDeviceTest {
     @Test fun localSearchFindsPrivateNotesAndCompletedSectionReopensTasks() {
         val pending = Task(id = "pending", title = "Public current task", note = "unique hidden keyword")
         val done = Task(id = "done", title = "Public finished task", done = true)
-        repo.change { it.copy(tasks = listOf(pending, done)) }
-        ui.waitUntil(10000) { repo.data.value?.tasks?.size == 2 }
+        val fixture = java.util.concurrent.atomic.AtomicBoolean(false)
+        repo.change(onSuccess = { fixture.set(true) }) { it.copy(tasks = listOf(pending, done)) }
+        ui.waitUntil(10000) { fixture.get() }
+        ui.waitForIdle()
         ui.onNodeWithTag("task-list").performScrollToNode(hasTestTag("completed-section"))
         ui.onNodeWithText(done.title).assertDoesNotExist()
         ui.onNodeWithTag("completed-section").performClick()

@@ -31,10 +31,9 @@ class TaskListsDeviceTest {
     @Before fun freshLists() {
         ui.waitUntil(15_000) { repo.data.value != null }
         ui.runOnIdle { CheckInController.get(app).stop() }
-        repo.change { AppData(onboarded = true, autoSync = false) }
-        ui.waitUntil(10_000) {
-            repo.data.value?.let { it.onboarded && it.tasks.isEmpty() && it.design == Design() && !it.autoSync } == true
-        }
+        val reset = java.util.concurrent.atomic.AtomicBoolean(false)
+        repo.change(onSuccess = { reset.set(true) }) { AppData(onboarded = true, autoSync = false) }
+        ui.waitUntil(10_000) { reset.get() }
         ui.onNodeWithTag("tab-0").performClick()
         choosePlan(TaskList.DAY)
     }

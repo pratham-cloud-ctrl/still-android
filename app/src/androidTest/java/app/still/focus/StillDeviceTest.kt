@@ -31,14 +31,21 @@ class StillDeviceTest {
     private val context get() = ApplicationProvider.getApplicationContext<StillApplication>()
     private val repo get() = context.repository
     private fun editorClosed() {
-        ui.waitUntil(10000) { ui.onAllNodesWithTag("task-title").fetchSemanticsNodes().isEmpty() }
+        try {
+            ui.waitUntil(10000) { ui.onAllNodesWithTag("task-title").fetchSemanticsNodes().isEmpty() }
+        } catch (e: Throwable) {
+            val roots = ui.onAllNodes(isRoot()).fetchSemanticsNodes().size
+            val snapshot = (0 until roots).joinToString("\n") { ui.onAllNodes(isRoot())[it].printToString() }
+            throw AssertionError("Editor remained open. Saved tasks: ${repo.data.value?.tasks}\n$snapshot", e)
+        }
         ui.waitForIdle()
     }
 
     @Before fun freshList() {
         ui.waitUntil(15000) { repo.data.value != null }
-        repo.change { AppData(onboarded=true) }
-        ui.waitUntil(10000) { repo.data.value?.onboarded == true && repo.data.value?.tasks?.isEmpty() == true }
+        val reset = java.util.concurrent.atomic.AtomicBoolean(false)
+        repo.change(onSuccess = { reset.set(true) }) { AppData(onboarded=true) }
+        ui.waitUntil(10000) { reset.get() }
         ui.waitForIdle()
     }
 
