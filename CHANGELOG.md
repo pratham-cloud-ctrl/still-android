@@ -2,6 +2,14 @@
 
 Still is currently a development preview. Each verification record applies to its exact build; earlier results do not establish later builds' device behavior.
 
+## 0.6.0 — Faster daily workflows
+
+- Inline task capture with explicit date shortcuts and keyboard submission.
+- Local title/note search and grouped completed work.
+- Quick moves between Today and This week, plus a shorter progress header.
+
+[Details](docs/CHANGES-0.6.0.md) · [Reference review](docs/DESIGN-REVIEW-0.6.0.md) · [Verification](docs/VALIDATION-0.6.0.md)
+
 ## 0.5.0 — Today and this week
 
 - Added independent Today and This week lists, top-level selectors, and task-editor membership choice. Existing tasks remain in Today.

@@ -1,8 +1,10 @@
-# Consumer release gates — 0.5.0
+# Consumer release gates — 0.6.0
 
-This remains a development preview. Read [0.5.0 verification](VALIDATION-0.5.0.md) for current executed checks. The [0.4.3 record](VALIDATION-0.4.3.md), [0.4.2 record](VALIDATION-0.4.2.md), [0.4.1 record](VALIDATION-0.4.1.md), [0.4.0 record](VALIDATION-0.4.0.md), [0.3.1 record](VALIDATION-0.3.1.md), [0.3.0 record](VALIDATION-0.3.0.md), [0.2.0 record](VALIDATION-0.2.0.md), and [0.1.0 record](VALIDATION.md) are historical; their results do not establish subsequent builds' device, accessibility, or performance behavior.
+This remains a development preview. Read [0.6.0 verification](VALIDATION-0.6.0.md) for current executed checks. The [0.5.0 record](VALIDATION-0.5.0.md), [0.4.3 record](VALIDATION-0.4.3.md), [0.4.2 record](VALIDATION-0.4.2.md), [0.4.1 record](VALIDATION-0.4.1.md), [0.4.0 record](VALIDATION-0.4.0.md), [0.3.1 record](VALIDATION-0.3.1.md), [0.3.0 record](VALIDATION-0.3.0.md), [0.2.0 record](VALIDATION-0.2.0.md), and [0.1.0 record](VALIDATION.md) are historical; their results do not establish subsequent builds' device, accessibility, or performance behavior.
 
 ## Monochrome design release gates
+
+- Check inline capture, keyboard submission, per-plan drafts, successful-save clearing, and failed-save retry with the words retained. Search must stay local and list/filter scoped, include completed matches, and leave private notes off all wallpaper/overlay output. Exercise completed expansion and quick plan moves with screen readers and large fonts.
 
 - Inspect task, Studio, Check-in, Settings, onboarding, loading/error, editor, date picker, destination chooser, dialogs, snackbars, launcher/splash, and actual overlay screens from the exact final APK. Verify neutral colors in selected, unselected, disabled, error, and pressed states, without a device accent tint returning through defaults.
 - Check text, icons, focus, completion, overdue labels, disabled controls, and destructive actions with TalkBack, large fonts, and high-contrast accessibility settings. Meaning must remain available through words, shape, or state rather than a removed accent color.

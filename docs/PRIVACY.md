@@ -1,4 +1,4 @@
-# Still privacy notice — 0.5.0 development preview
+# Still privacy notice — 0.6.0 development preview
 
 Still processes Today and This week tasks, wallpaper designs, optional native live wallpaper, and optional unlock check-ins on the Android device. It has no internet permission, account system, advertising SDK, or analytics SDK.
 
@@ -37,3 +37,5 @@ Exports go to the location the user selects. Sharing creates a cached PNG and gr
 Portable JSON backups include both task lists, membership, notes, wallpaper layout/list choice, other design settings, and wallpaper-sync preferences. They exclude custom photos, wallpaper ownership IDs, and device-local check-in preferences/permissions. The choice to activate a live wallpaper remains an Android system action. Restore replaces both lists/design and keeps a private `before-restore.json` snapshot; another restore replaces that snapshot. If saved data is unreadable, Still offers restore or a fresh list without silently discarding the damaged file.
 
 Uninstalling removes private app data. Exported/recipient copies are governed by their providers. This implementation does not promise forensic erasure or protection on a compromised device. A production notice needs the owner's legal entity and support contact before publication.
+
+Task search runs entirely on device across the selected list’s titles and private notes. Queries are not sent to a service or included in wallpaper output. Quick capture and plan moves use the existing private list storage.

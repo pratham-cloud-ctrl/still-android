@@ -4,12 +4,12 @@
   <p><strong>Your priorities, in plain sight.</strong></p>
   <p>A daily list, a weekly list, and monochrome wallpapers that keep both in sight.</p>
   <p>
-    <a href="https://github.com/pratham-cloud-ctrl/still-android/actions/runs/41855979187"><img src="https://img.shields.io/badge/0.5.0_build_checks-passed-111111" alt="0.5.0 JVM, lint, and build checks passed" /></a>
+    <a href="https://github.com/pratham-cloud-ctrl/still-android/actions/workflows/android.yml">Android build checks</a>
     <img src="https://img.shields.io/badge/Android-9%2B-111111" alt="Android 9 and newer" />
-    <img src="https://img.shields.io/badge/preview-0.5.0-111111" alt="Development preview 0.5.0" />
+    <img src="https://img.shields.io/badge/preview-0.6.0-111111" alt="Development preview 0.6.0" />
   </p>
   <p>
-    <a href="https://github.com/pratham-cloud-ctrl/still-android/releases/tag/v0.5.0"><strong>Download the preview</strong></a>
+    <a href="https://github.com/pratham-cloud-ctrl/still-android/releases/tag/v0.6.0"><strong>Download the preview</strong></a>
     &nbsp;·&nbsp; <a href="docs/GUIDE.md">User guide</a>
     &nbsp;·&nbsp; <a href="CHANGELOG.md">What's new</a>
     &nbsp;·&nbsp; <a href="CONTRIBUTING.md">Build & contribute</a>
@@ -19,20 +19,21 @@
 <br />
 
 <p align="center">
-  <img src="docs/screenshots-0.5.0/day-list.png" width="30%" alt="Actual 0.5.0 Today list with the daily and weekly selectors" />
+  <img src="docs/screenshots-0.6.0/today.png" width="30%" alt="Actual 0.6.0 Today list with the daily and weekly selectors" />
   &nbsp;
-  <img src="docs/screenshots-0.5.0/week-list.png" width="30%" alt="Actual 0.5.0 This week list with independent weekly tasks" />
+  <img src="docs/screenshots-0.6.0/search.png" width="30%" alt="Local search in Still 0.6.0" />
   &nbsp;
-  <img src="docs/screenshots-0.5.0/day-week-wallpaper.png" width="30%" alt="Exported 0.5.0 wallpaper with Today above This week" />
+  <img src="docs/screenshots-0.5.0/day-week-wallpaper.png" width="30%" alt="Unchanged 0.5.0 wallpaper layout showing Today above This week" />
 </p>
 
-<p align="center"><sub>Actual 0.5.0 Today and This week app screens, followed by an exported Today + week wallpaper. All tasks shown are public samples. See the <a href="docs/VALIDATION-0.5.0.md">verification record</a> for artifact and device scope.</sub></p>
+<p align="center"><sub>Actual 0.6.0 task and search screens, followed by the unchanged 0.5.0 Today + week wallpaper layout. All tasks shown are public samples. See the <a href="docs/VALIDATION-0.6.0.md">verification record</a> for artifact and device scope.</sub></p>
 
 ## Make the list part of your day
 
 | Feature | What you can do |
 | --- | --- |
-| **Today & This week** | Keep two independent lists. Switch at the top, choose a task's list in the editor, star priorities, set dates, and keep private notes. Existing tasks stay in Today. |
+| **Today & This week** | Capture tasks inline with date shortcuts. Use Do today / To week to move work between independent plans, or + for notes and more options. |
+| **Find and finish** | Search titles and private notes locally. Keep completed work in its own section and reopen it when needed. A shorter header shows your progress. |
 | **Wallpaper Studio** | Choose **Bold Focus** for large priorities or **Editorial** for typography, artwork, and grayscale photos on a White or Black canvas. |
 | **Wallpaper layouts** | Show a single list, place Today at the top and This week at the bottom, or use native live wallpaper to alternate the lists between supported Home pages. |
 | **Wallpaper updates** | Auto-sync updates a static wallpaper while Still owns it. The active live wallpaper redraws from saved tasks while visible. Export or share a PNG. |
@@ -41,7 +42,7 @@
 
 ## Install
 
-1. Open the [0.5.0 release](https://github.com/pratham-cloud-ctrl/still-android/releases/tag/v0.5.0) and download **Still-0.5.0-preview.apk**, or build the source using the [steps below](#build-locally). The release includes source and SHA-256 checksums.
+1. Open the [0.6.0 release](https://github.com/pratham-cloud-ctrl/still-android/releases/tag/v0.6.0) and download **Still-0.6.0-preview.apk**, or build the source using the [steps below](#build-locally). The release includes source and SHA-256 checksums.
 2. Open the APK on an Android 9+ phone and follow Android's installer.
 3. Add tasks to Today or This week, then open **Studio** and choose a wallpaper layout. Swipe pages opens Android's live-wallpaper chooser; confirm the selection there.
 
@@ -79,7 +80,7 @@ See [Contributing](CONTRIBUTING.md) for setup, source layout, isolated-emulator 
 
 ## Verification and release status
 
-**0.5.0 is a development preview.** Application source `7b5cf7b` passed **74 JVM tests**, **14 isolated-emulator instrumentation tests**, and lint with **0 errors and 26 warnings**; its [GitHub build/test/lint run](https://github.com/pratham-cloud-ctrl/still-android/actions/runs/41855979187) passed. The optimized APK was also activated through Android's wallpaper picker and exercised with real Home swipes between Today and This week. The [current verification record](docs/VALIDATION-0.5.0.md) identifies the exact artifact and scope. The [0.4.3 record](docs/VALIDATION-0.4.3.md) is historical.
+**0.6.0 is a development preview.** See the [verification record](docs/VALIDATION-0.6.0.md) for executed checks and exact artifact identity, and the [product review](docs/DESIGN-REVIEW-0.6.0.md) for the official references behind this update.
 
 Launcher compatibility, broader device coverage, accessibility, measured performance, production signing, and store review remain in the [release gates](docs/RELEASE.md).
 

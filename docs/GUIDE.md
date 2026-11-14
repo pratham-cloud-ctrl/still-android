@@ -6,6 +6,13 @@
 
 Use the top **Today** and **This week** selectors to keep two independent lists. Add with **+**, choose its list in the editor, tap a title to edit or move it between lists, star important work, or check it off. Dates and private notes are optional. Existing tasks remain in Today when updating.
 
+For faster capture, type in the task field below the list selectors and tap **Add** or your keyboard's **Done** action. Choose No date, Today, or Tomorrow while typing; these set a due date without changing list membership. Your text clears after a successful save and stays available if saving fails. Use **+** for the full editor.
+
+Tap **Search** to match words in titles and private notes within the selected list and current filter. Every word must match somewhere in the title or note; search ignores case. Matching completed tasks are included. Tap Close to clear the search. Search does not change wallpaper output or expose notes there.
+
+Completed work appears in a separate section. Expand it to reopen a task; an all-complete list shows it initially. Search includes completed results automatically. **Do today** moves a weekly task into Today; **To week** moves a daily task into This week. The same task keeps its notes, date, star, and completion state.
+
+
 These are manually managed lists, not schedules: Today is not cleared at midnight, This week is not reset on Monday, and a due date does not move a task between them. Within the chosen list, All tasks, Due today, and Focus filter the work. Due today includes overdue dates. Pending cards share a dark background and white text; the first task has no separate color highlight.
 
 Bold Focus wallpaper ranks pending work within each displayed list by explicit focus stars, then overdue/due-today status, retaining manual order within groups. Check-ins use this ordering for Today only. Notes never appear on wallpaper, check-ins, or the foreground-service notification.
@@ -93,4 +100,4 @@ Restore replaces both lists/design and retains the previous private list snapsho
 
 Older saved data remains readable. Tasks without a list field become Today tasks, and older designs retain Single list with Today selected. Designs from 0.1.0 decode as Editorial. Legacy Oat/Sage/Clay/Sand palette keys render White; Dusk/Ink render Black. Updating does not select Bold Focus or Swipe pages, discard tasks/notes/artwork, or grant permissions.
 
-For exact checks and remaining limits, see [0.5.0 verification](VALIDATION-0.5.0.md) and [release gates](RELEASE.md). Earlier verification records apply to their own builds.
+For exact checks and remaining limits, see [0.6.0 verification](VALIDATION-0.6.0.md) and [release gates](RELEASE.md). Earlier verification records apply to their own builds.
