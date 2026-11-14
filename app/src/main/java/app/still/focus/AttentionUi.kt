@@ -160,7 +160,7 @@ internal fun AttentionToday(data: AppData, busy: Boolean, selectedList: TaskList
         if (completed.isNotEmpty()) {
             item {
                 TextButton(onClick = { completedOpen = !showCompleted }, enabled = query.isBlank(), modifier = Modifier.testTag("completed-section"),
-                    colors = ButtonDefaults.textButtonColors(contentColor = FocusGrey)) {
+                    colors = ButtonDefaults.textButtonColors(contentColor = FocusGrey, disabledContentColor = FocusGrey)) {
                     Text("Completed · ${completed.size}${if (showCompleted) "  −" else "  +"}")
                 }
             }

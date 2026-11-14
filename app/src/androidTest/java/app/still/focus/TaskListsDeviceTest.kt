@@ -132,8 +132,10 @@ class TaskListsDeviceTest {
     private fun chooseLayout(layout: WallpaperLayout) {
         val tag = "layout-${layout.name.lowercase()}"
         ui.onNodeWithTag("studio-list").performScrollToNode(hasTestTag(tag))
-        ui.onNodeWithTag(tag).performClick().assertIsSelected()
+        ui.onNodeWithTag(tag).performClick()
         ui.waitUntil(10_000) { repo.data.value?.design?.wallpaperLayout == layout }
+        ui.waitForIdle()
+        ui.onNodeWithTag(tag).assertIsSelected()
     }
 
     private fun editorClosed() {
